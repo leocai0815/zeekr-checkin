@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-01 04:29",
+ "updated_at": "2027-01-01 04:40",
  "day": "2027-01-01",
  "accounts": [
   {
@@ -25,7 +25,7 @@
      "reward": 0,
      "growth_value": 5289,
      "balance": 39.0,
-     "updated_at": "2027-01-01 04:29"
+     "updated_at": "2027-01-01 04:40"
     }
    ],
    "name": "龙湖会员",
@@ -38,7 +38,7 @@
    "token_days_left": 30,
    "token_note": "续期失败：Not Acceptable",
    "error": "续期失败：Not Acceptable",
-   "updated_at": "2027-01-01 04:29",
+   "updated_at": "2027-01-01 04:40",
    "today": {
     "day": "2027-01-01",
     "mini": {
