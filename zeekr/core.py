@@ -46,6 +46,7 @@ API = {
     "claimSevenDay": "/zeekrlife-mp-mkt/toc/v1/applyV2/apply",
     "claimWalk": "/zeekrlife-mp-val/v1/carEnergy/collectedAllEnergy",
     "claimIntegral": "/zeekrlife-mp-val/v1/carEnergy/collectIntegralZeekrBalls",
+    "userHome": "/zeekrlife-mp-sconfig/toc/v1/userInfo/home",
 }
 
 VAL_DEBRIS = "DEBRIS"
@@ -569,10 +570,21 @@ class ZeekrCheckin:
             self.log("❌ 查询可领取奖品失败: " + str(data.get("msg") or json.dumps(data, ensure_ascii=False)), "err")
             raise ZeekrError("查询可领取奖品失败，无法确认是否还有奖励")
         d = data.get("data") or {}
-        self.assets_snapshot = {
+        snap = {
             "energy_total": d.get("totalVal"),
             "integral_total": d.get("integralTotalVal"),
         }
+        # 账户极值余额以「我的」首页汇总接口的 zeekr 字段为准：
+        # getUncollected 返回的 integralTotalVal 实测恒为 0，并非账户极值（详见 userInfo/home）
+        try:
+            home = self.post(API["userHome"], {})
+            if str(home.get("code")) == OK_CODE:
+                z = (home.get("data") or {}).get("zeekr")
+                if z is not None:
+                    snap["integral_total"] = z
+        except Exception:
+            pass
+        self.assets_snapshot = snap
         items = d.get("uncollectedVal") or []
         buckets = {"debris": [], "walk": [], "integral": [], "lottery": []}
         for it in items:
