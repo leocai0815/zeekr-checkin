@@ -38,8 +38,19 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: 亚洲万里通里数到期检测（只读邮件）
-        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '10 0 * * *'
+      - name: 判断是否检查亚洲万里通（每月 1 日早间场或手动触发）
+        id: asia_gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "10 0 * * *" ] && [ "$(TZ=Asia/Shanghai date +%d)" = "01" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 亚洲万里通里数到期检测（每月一次，只读邮件）
+        if: steps.asia_gate.outputs.run == 'true'
         continue-on-error: true
         env:
           NETEASE_EMAIL: ${{ secrets.NETEASE_EMAIL }}
