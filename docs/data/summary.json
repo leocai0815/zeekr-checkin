@@ -1,11 +1,11 @@
 {
- "updated_at": "2027-01-01 07:08",
+ "updated_at": "2027-01-01 07:11",
  "run_day": "2027-01-01",
  "today": {
   "date": "2027-01-01",
   "signed": 1,
   "accounts": 1,
-  "debris": 3,
+  "debris": 4,
   "walk": 11804,
   "integral": 0
  },
@@ -16,33 +16,33 @@
    "platform": "MINI",
    "token_exp": "2027-12-31",
    "token_days_left": 364,
-   "last_run": "2027-01-01 07:08",
+   "last_run": "2027-01-01 07:11",
    "last_status": "✅ 极氪签到完成",
    "streak_days": 7,
    "signed_today": true,
    "signed_days": 2,
-   "runs": 11,
-   "ok_runs": 11,
+   "runs": 12,
+   "ok_runs": 12,
    "assets": {
-    "energy_total": 2101887,
+    "energy_total": 2113391,
     "integral_total": 1498
    },
    "today": {
-    "debris": 3,
+    "debris": 4,
     "walk": 11804,
     "integral": 0,
     "lottery": 0
    },
    "month": {
-    "debris": 3,
+    "debris": 4,
     "walk": 11804,
     "integral": 0,
     "lottery": 0,
     "signed_days": 1,
-    "runs": 6
+    "runs": 7
    },
    "all": {
-    "debris": 6,
+    "debris": 7,
     "walk": 13287,
     "integral": 0,
     "lottery": 0
@@ -144,10 +144,10 @@
   },
   {
    "day": "2027-01-01",
-   "debris": 3,
+   "debris": 4,
    "walk": 11804,
    "integral": 0,
-   "runs": 6
+   "runs": 7
   }
  ]
 }
