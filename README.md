@@ -60,6 +60,8 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 | `LONGFOR_DX_TOKEN` | 该龙湖账号自己的顶象设备指纹（40 位） | 与 `LONGFOR_TOKEN` 成对填写 |
 | `LONGFOR_APP_MODE` | `auto`（默认，双端都签）/ `manual`（只查 App 入口）/ `off` | 可选 |
 | `LONGFOR_CAPTCHA` | 一次性滑块凭证 `<token>:<指纹>` | 可选，仅首次签到被风控拦时临时填一次 |
+| `NETEASE_EMAIL` | 接收国泰邮件的网易邮箱地址（如 `yourname@163.com`） | 可选，亚洲万里通里数到期提醒用，见下方「亚洲万里通里数到期提醒」|
+| `NETEASE_AUTH_CODE` | 网易邮箱 IMAP 授权码（不是登录密码） | 与 `NETEASE_EMAIL` 成对填写 |
 | `SERVERCHAN_SENDKEY` | Server酱 Turbo 的 SendKey（形如 `SCT...`） | 可选，微信收通知用，见第 6 步 |
 | `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，备选通道（需装 WxPusher App 才收得到），二者只配一个 |
 
@@ -145,6 +147,27 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 
 **日报**：每晚 21:35 那条 Server酱 日报会多出一段龙湖摘要（双端状态、珑珠、成长值）。
 
+### 亚洲万里通里数到期提醒（已内置，可选开启）
+
+代码在 `asia_miles/check.py`（纯 Python 标准库，无第三方依赖）。**不登录国泰官网**（国泰登录有短信验证码/Passkey，也不建议把账号交给脚本），而是**只读你的网易邮箱**，从国泰每个月发来的「账户概要」邮件里解析里数余额和有效期，算出还剩多少天，并接进每晚的 Server酱 日报。
+
+**工作方式**
+- 每天早间场（北京 08:10 那次）先读一次邮箱，结果写入 `docs/data/asia_miles.json`；随后晚间推送的日报里自动多一段：
+  - 平时：`里数 359,*** · 有效期至 2027-09-30（还剩 272 天）`
+  - 距到期 ≤90 天：`⚠️ 里数 90 天内到期…赚取或兑换 1 次里数即可续期 18 个月`
+  - 距到期 ≤30 天：`🚨 里数 30 天内到期…`
+  - 超过 45 天没收到新的账户概要邮件：提示「数据截至 X 月 X 日，建议登录官网核对」
+- 全程只读：IMAP 只读模式 + 不改邮件已读状态，不删除/修改任何邮件。
+- **余额脱敏**：公开仓库里的数据文件和日报只显示 `359,***` 这样的脱敏值，不暴露完整里数余额。
+- 规则提醒：2020 年起里数为「活动为本」——每 18 个月至少赚取或兑换一次里数，整个账户余额的到期日就自动顺延 18 个月；没有付费延期服务。
+
+**开启方法**
+1. 在网易邮箱网页版：设置 → POP3/SMTP/IMAP → 开启 IMAP 服务，生成一个**授权码**（只给脚本用，不是邮箱登录密码）。
+2. 仓库 Settings → Secrets 添加 `NETEASE_EMAIL`（邮箱地址）和 `NETEASE_AUTH_CODE`（授权码）。
+3. Actions →「极氪自动签到」→ Run workflow 手动跑一次，日志里出现「解析成功」和「已写入 docs/data/asia_miles.json」即可；之后每晚日报自动带上。
+
+**收不到邮件怎么办**：脚本默认只扫收件箱最近 400 封；如果国泰邮件被规则移到别的文件夹，把邮件移回收件箱，或在 `check.py` 里调整文件夹名。若某个月没有新的概要邮件，会继续按上次解析到的有效期倒计时并提示数据陈旧。
+
 ### Epic 每周免费游戏（已内置，可选开启）
 
 实现参考 `Revadike/epicgames-freebies-claimer` V2.0.0（MIT），源码在 `epic/`，工作流 `.github/workflows/epic.yml`。走 Epic 官方启动器的登录（PKCE + DPoP）与 `quickPurchase` 接口，不打开网页结账，**不需要验证码识别、不需要 GLM Key、不需要关闭两步验证**。
@@ -220,9 +243,10 @@ zeekr-checkin/
 │   ├─ auth.py login.py            短信登录与设备指纹签发工具（本机一次性运行）
 │   ├─ dxrisk.py                   顶象设备指纹签发（纯标准库）
 │   └─ run.py                      龙湖引擎入口（写 docs/data/longhu.json）
+├─ asia_miles/check.py             亚洲万里通里数到期检测（只读网易邮箱里的国泰账户概要邮件）
 ├─ docs/                           GitHub Pages 静态面板
 │   ├─ index.html style.css app.js
-│   └─ data/                       引擎自动写入（summary.json、records/、longhu.json）
+│   └─ data/                       引擎自动写入（summary.json、records/、longhu.json、asia_miles.json）
 ├─ tests/test_offline.py           离线自测（不联网）：python tests/test_offline.py
 └─ NOTICE.md LICENSE               开源来源与声明
 ```

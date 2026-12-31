@@ -233,13 +233,18 @@ def main():
         all_recs = store.load_all_records(args.data_dir)
         day = summary.get("run_day") or store.day_of(int(time.time()))
         today_records = [r for r in all_recs if r.get("day") == day]
+        extra_lines = []
         try:
             from longhu import run as longhu_run
-            longhu_lines = longhu_run.digest_lines(args.data_dir, day)
+            extra_lines.extend(longhu_run.digest_lines(args.data_dir, day))
         except Exception as exc:  # noqa: BLE001
-            longhu_lines = []
             print("龙湖摘要读取失败：%s" % exc)
-        head, text = build_daily_text(summary, today_records, day, longhu_lines)
+        try:
+            from asia_miles import check as asia_miles
+            extra_lines.extend(asia_miles.digest_lines(args.data_dir, day))
+        except Exception as exc:  # noqa: BLE001
+            print("亚洲万里通摘要读取失败：%s" % exc)
+        head, text = build_daily_text(summary, today_records, day, extra_lines)
         channel = "Server酱" if sckey else "WxPusher"
         err = notify.send(head, text, sendkey=sckey, spt=spt)
         print("\n%s 日报推送：%s" % (channel, "成功" if not err else err))

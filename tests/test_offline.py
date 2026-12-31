@@ -99,7 +99,8 @@ class StoreTest(unittest.TestCase):
         return base
 
     def test_rebuild_summary_aggregation(self):
-        now = int(time.time())
+        # 固定基准时间（2026-12-30 12:00 CST），避免在跨月/跨年当天运行时上月记录被算进本月
+        now = 1798603200
         records = [
             self._rec(now - 86400 * 1, debris=2, walk=1000),
             self._rec(now, debris=3, walk=2811),
@@ -212,6 +213,87 @@ class LonghuTest(unittest.TestCase):
             self.assertEqual(lr.digest_lines(empty, "2026-12-31"), [])
         finally:
             shutil.rmtree(empty, ignore_errors=True)
+
+
+class AsiaMilesTest(unittest.TestCase):
+    SAMPLE = (
+        "尊敬的 Cai 先生\r\n 会员编号 : 156 XXXX 391\r\n\r\n"
+        "您的账户概要\r\n结算截至: 2026年12月23日请按以下的查阅账户资讯\r\n"
+        "账户余额\r\n「亚洲万里通」里数\r\n 123,456\r\n"
+        "有效期至2027年9月30日 \r\n 于里数到期前累积或兑换里数以延长有效期18个月。\r\n"
+    )
+
+    def test_parse_summary_text(self):
+        from asia_miles import check as am
+
+        p = am.parse_summary_text(self.SAMPLE)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["balance"], 123456)
+        self.assertEqual(p["expiry"], "2027-09-30")
+        self.assertEqual(p["as_of"], "2026-12-23")
+        self.assertIn("156", p["member"])
+        # 没有有效期或余额的文本不解析
+        self.assertIsNone(am.parse_summary_text("您的账户概要 里数 123,456"))
+
+    def test_parse_english_and_missing_as_of(self):
+        from asia_miles import check as am
+
+        text = "Account summary\nAsia Miles balance: 88,000\nValid until 30 Sep 2027\n"
+        p = am.parse_summary_text(text)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["balance"], 88000)
+        self.assertEqual(p["expiry"], "2027-09-30")
+        self.assertEqual(p["as_of"], "")
+
+    def test_mask_balance(self):
+        from asia_miles import check as am
+
+        self.assertEqual(am.mask_balance(123456), "123,***")
+        self.assertEqual(am.mask_balance(999), "***")
+        self.assertEqual(am.mask_balance(0), "0")
+
+    def test_build_doc_and_digest_levels(self):
+        from asia_miles import check as am
+
+        parsed = {"balance": 123456, "expiry": "2027-09-30", "as_of": "2026-12-23",
+                  "member": "156 XXXX 391", "subject": "您的26年12月账户概要", "mail_date": "2026-12-23"}
+        d = tempfile.mkdtemp(prefix="asia-miles-")
+        try:
+            doc = am.build_doc(parsed, today="2027-01-01")
+            self.assertEqual(doc["days_left"], 272)
+            self.assertEqual(doc["warn_level"], "normal")
+            self.assertEqual(doc["balance_masked"], "123,***")
+            am.save_doc(d, doc)
+            # 普通：还有 272 天
+            lines = am.digest_lines(d, "2027-01-01")
+            text = "\n".join(lines)
+            self.assertIn("亚洲万里通", text)
+            self.assertIn("2027-09-30", text)
+            self.assertIn("还剩 272 天", text)
+            self.assertNotIn("⚠️", text)
+            # 90 天内：标 ⚠️
+            lines = am.digest_lines(d, "2027-07-10")
+            text = "\n".join(lines)
+            self.assertIn("90 天内到期", text)
+            self.assertIn("还剩 82 天", text)
+            self.assertIn("续期 18 个月", text)
+            # 30 天内：标 🚨
+            lines = am.digest_lines(d, "2027-09-10")
+            self.assertIn("🚨", "\n".join(lines))
+            # 已过期
+            lines = am.digest_lines(d, "2027-10-05")
+            self.assertIn("已过期 5 天", "\n".join(lines))
+            # 长期没有新邮件：提示数据陈旧
+            lines = am.digest_lines(d, "2027-03-01")
+            self.assertIn("没收到新的账户概要邮件", "\n".join(lines))
+            # 没有数据时不产出摘要
+            empty = tempfile.mkdtemp(prefix="asia-miles-empty-")
+            try:
+                self.assertEqual(am.digest_lines(empty, "2027-01-01"), [])
+            finally:
+                shutil.rmtree(empty, ignore_errors=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 if __name__ == "__main__":
