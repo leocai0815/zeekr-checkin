@@ -111,6 +111,60 @@
     "token_exp": "2027-12-31",
     "token_days_left": 364,
     "duration": 6.1
+   },
+   {
+    "ts": 1798749498,
+    "day": "2027-01-01",
+    "t": "04:38",
+    "acct": "90178fd169",
+    "name": "十****）",
+    "platform": "MINI",
+    "mode": "all",
+    "tag": "晚间场",
+    "ok": true,
+    "title": "✅ 极氪签到完成",
+    "error": "",
+    "sign": {
+     "ok": true,
+     "already": true,
+     "streak": "连续签到7天(6/7)",
+     "streak_days": 7
+    },
+    "steps": 24064,
+    "debris": 0,
+    "walk": 0,
+    "integral": 0,
+    "lottery": 0,
+    "tasks": [
+     {
+      "name": "减碳2000g",
+      "done": false,
+      "progress": "0/1"
+     },
+     {
+      "name": "步行3000步",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "阅读文章",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "每周点赞帖子",
+      "done": true,
+      "progress": "1/1"
+     }
+    ],
+    "conclusion": "全部完成",
+    "assets": {
+     "energy_total": 2101887,
+     "integral_total": 1498
+    },
+    "token_exp": "2027-12-31",
+    "token_days_left": 364,
+    "duration": 13.1
    }
   ]
  }
