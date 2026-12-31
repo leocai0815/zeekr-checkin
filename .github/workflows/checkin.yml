@@ -42,6 +42,7 @@ jobs:
         env:
           ZEEKR_TOKEN: ${{ secrets.ZEEKR_TOKEN }}
           ZEEKR_TOKENS: ${{ secrets.ZEEKR_TOKENS }}
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           WXPUSHER_SPT: ${{ secrets.WXPUSHER_SPT }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_MODE: ${{ github.event.inputs.mode }}

@@ -8,11 +8,13 @@
   python run.py --mode sign          # 只签到做任务
   python run.py --jitter-max 12      # 启动前随机等待 0~12 分钟（防固定时间特征）
   python run.py --tag 早间场          # 只影响通知/日志里的场次标签
+  python run.py --push               # 强制立即推送当日整合日报（否则只在晚间补领/手动触发时推）
 
 环境变量（GitHub Secrets）：
   ZEEKR_TOKEN   单个账号的 Bearer Token
   ZEEKR_TOKENS  多个账号，一行一个（优先于 ZEEKR_TOKEN）
-  WXPUSHER_SPT  WxPusher 推送 SPT（可选，不填则不推送）
+  SERVERCHAN_SENDKEY  Server酱 Turbo SendKey（可选，微信服务号接收，优先使用）
+  WXPUSHER_SPT        WxPusher 推送 SPT（可选，APP 接收，二者只配一个即可）
 """
 
 import argparse
@@ -109,33 +111,44 @@ def run_one(token, mode, tag=""):
     return rec
 
 
-def build_notify_text(records, mode, tag):
-    mode_name = {"all": "全流程", "sign": "只签到", "claim": "只领取"}.get(mode, mode)
-    ok_n = sum(1 for r in records if r["ok"])
-    head = "极氪签到 · %s%s · %d/%d 成功" % (tag + " · " if tag else "", mode_name, ok_n, len(records))
-    lines = [head]
-    for r in records:
-        status = "✅" if r["ok"] else "❌"
-        extra = []
-        if r["sign"] and r["sign"].get("ok"):
-            extra.append("已签到" if r["sign"].get("already") else "签到成功")
-            if r["sign"].get("streak_days"):
-                extra.append("连签%d天" % r["sign"]["streak_days"])
-        gains = []
-        if r["debris"]:
-            gains.append("碎片+%d" % r["debris"])
-        if r["walk"]:
-            gains.append("能量+%dg" % r["walk"])
-        if r["integral"]:
-            gains.append("极值+%d" % r["integral"])
-        lines.append(
-            "%s %s %s%s"
-            % (status, r["name"], " ".join(extra), (" · " + " ".join(gains)) if gains else "")
-        )
-        if r["error"]:
-            lines.append("   原因：%s" % r["error"])
-        if r.get("token_days_left") is not None and r["token_days_left"] < 7:
-            lines.append("   ⚠️ Token 剩余 %s 天，请尽快更新" % r["token_days_left"])
+def build_daily_text(summary, today_records, day):
+    """把当天所有场次的结果整合成一条日报（每天只推这一条）。"""
+    accs = summary.get("accounts") or []
+    signed_n = sum(1 for a in accs if a.get("signed_today"))
+    short_day = day[5:] if len(day) >= 10 else day
+    head = "极氪签到日报 %s 已签到%d/%d" % (short_day, signed_n, len(accs))
+    lines = ["极氪签到日报 · %s" % day, ""]
+    for a in accs:
+        if a.get("signed_today"):
+            line = "✅ %s 已签到" % (a.get("name") or "极氪车友")
+            if a.get("streak_days"):
+                line += "（连签 %d 天）" % a["streak_days"]
+        else:
+            line = "❌ %s 今日未签到" % (a.get("name") or "极氪车友")
+        lines.append(line)
+        t = a.get("today") or {}
+        lines.append("   今日：碎片 %d · 能量 %dg · 极值 %d" % (t.get("debris") or 0, t.get("walk") or 0, t.get("integral") or 0))
+        m = a.get("month") or {}
+        lines.append("   本月：签到 %d 天 · 碎片 %d · 能量 %dg" % (m.get("signed_days") or 0, m.get("debris") or 0, m.get("walk") or 0))
+        assets = a.get("assets") or {}
+        parts = []
+        if assets.get("energy_total") is not None:
+            parts.append("总能量 %sg" % assets["energy_total"])
+        if assets.get("integral_total") is not None:
+            parts.append("当前极值 %s" % assets["integral_total"])
+        if parts:
+            lines.append("   账户：" + " · ".join(parts))
+        dl = a.get("token_days_left")
+        if dl is not None and dl < 7:
+            lines.append("   ⚠️ Token 剩余 %s 天，请尽快更新" % dl)
+
+    errs = [r for r in today_records if not r.get("ok") and r.get("error")]
+    if errs:
+        lines.append("")
+        lines.append("异常：")
+        for r in errs[-3:]:
+            lines.append("   %s %s：%s" % (r.get("t") or "", r.get("name") or "", str(r.get("error"))[:60]))
+    lines.append("")
     lines.append("时间：%s" % datetime.now(store.CST).strftime("%m-%d %H:%M"))
     return head, "\n".join(lines)
 
@@ -146,6 +159,7 @@ def main():
     ap.add_argument("--tag", default=os.environ.get("ZEEKR_TAG", ""))
     ap.add_argument("--jitter-max", type=float, default=float(os.environ.get("JITTER_MAX", "0") or 0))
     ap.add_argument("--data-dir", default=os.environ.get("DATA_DIR", os.path.join(HERE, "docs", "data")))
+    ap.add_argument("--push", action="store_true", help="强制立即推送日报（默认只在当日最后一场/手动触发时推送）")
     args = ap.parse_args()
 
     mode = args.mode if args.mode in ("all", "sign", "claim") else "all"
@@ -203,11 +217,22 @@ def main():
     summary = store.rebuild_summary(args.data_dir)
     print("\n数据已更新：%s（更新于 %s）" % (os.path.join(args.data_dir, "summary.json"), summary["updated_at"]))
 
+    sckey = os.environ.get("SERVERCHAN_SENDKEY", "").strip()
     spt = os.environ.get("WXPUSHER_SPT", "").strip()
-    if spt:
-        head, text = build_notify_text(records, mode, args.tag)
-        err = notify.send(spt, head, text)
-        print("WxPusher 推送：%s" % ("成功" if not err else err))
+    # 每天只推一条整合日报：只在当日最后一场（晚间补领）或手动触发时推送
+    push_now = bool(args.push) or args.tag in ("晚间补领", "手动触发") or os.environ.get("EVENT_NAME") == "workflow_dispatch"
+    if not (sckey or spt):
+        pass
+    elif not push_now:
+        print("\n场次「%s」不推送：每天只在晚间补领后推送一条整合日报" % (args.tag or "-"))
+    else:
+        all_recs = store.load_all_records(args.data_dir)
+        day = summary.get("run_day") or store.day_of(int(time.time()))
+        today_records = [r for r in all_recs if r.get("day") == day]
+        head, text = build_daily_text(summary, today_records, day)
+        channel = "Server酱" if sckey else "WxPusher"
+        err = notify.send(head, text, sendkey=sckey, spt=spt)
+        print("\n%s 日报推送：%s" % (channel, "成功" if not err else err))
 
     ok_n = sum(1 for r in records if r["ok"])
     print("\n执行完毕：%d/%d 成功" % (ok_n, len(records)))

@@ -13,14 +13,14 @@
 GitHub Actions（每天 3 次定时，白嫖免费额度）
    ├─ 北京 08:10 早间场：全流程（随机等 0~12 分钟再执行）
    ├─ 北京 21:05 晚间场：全流程兜底（早上失败/没跑时自动补上）
-   └─ 北京 21:35 补领：把延迟 1~3 分钟入账的奖励再领一轮
+   └─ 北京 21:35 补领：把延迟 1~3 分钟入账的奖励再领一轮（最后一场结束后推送当天唯一一条微信日报）
         │  跑完把结果写进 docs/data/*.json 并自动 commit
         ▼
 GitHub Pages（静态面板，手机/电脑浏览器打开）
   我的账号 ｜ 签到记录（月历） ｜ 趋势
 ```
 
-凭据（极氪 Token、WxPusher SPT）只放在仓库的 **Secrets**（加密）里，不会进代码，也不会进数据文件。
+凭据（极氪 Token、Server酱 SendKey）只放在仓库的 **Secrets**（加密）里，不会进代码，也不会进数据文件。
 
 ---
 
@@ -54,7 +54,8 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 |---|---|---|
 | `ZEEKR_TOKEN` | 第 1 步复制的那一整行 `Bearer eyJ...` | 必填，单账号 |
 | `ZEEKR_TOKENS` | 多个 Token，一行一个 | 可选，多账号才填（填了它就优先于 `ZEEKR_TOKEN`） |
-| `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，微信收通知用，见第 6 步 |
+| `SERVERCHAN_SENDKEY` | Server酱 Turbo 的 SendKey（形如 `SCT...`） | 可选，微信收通知用，见第 6 步 |
+| `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，备选通道（需装 WxPusher App 才收得到），二者只配一个 |
 
 ### 第 4 步：开启面板（GitHub Pages）
 
@@ -76,12 +77,28 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 
 ### 第 6 步（可选）：微信通知
 
-1. 打开 https://wxpusher.zjiecode.com 用微信扫码登录
-2. 按页面「极简推送」提示关注公众号，复制你的 **SPT**（形如 `SPT_xxxxx`）
-3. 回到第 3 步，新增 Secret：`WXPUSHER_SPT` = 这个 SPT
+用 Server酱 Turbo（消息落在微信「方糖 Connect」服务号会话里，免费 5 条/天，无需实名，不装 App）：
 
-之后每次执行完会推一条微信：「极氪签到 · 早间场 · 1/1 成功 · 已签到 连签153天 · 碎片+3 能量+2811g」；
-Token 剩余不足 7 天时会带 ⚠️ 提醒。
+1. 打开 https://sct.ftqq.com 用微信扫码（关注「方糖 Connect」服务号），按页面提示点「新用户注册」，复制你的 **SendKey**（形如 `SCT...`）
+2. 回到第 3 步，新增 Secret：`SERVERCHAN_SENDKEY` = 这个 SendKey
+
+**一天只在最后一场结束后推 1 条整合日报**（北京 21:35 补领场，实际约 21:40~22:05 到微信；早间场、晚间场不推送）：
+
+```
+极氪签到日报 · 2026-12-31
+
+✅ 十****） 已签到（连签 7 天）
+   今日：碎片 3 · 能量 1483g · 极值 0
+   本月：签到 1 天 · 碎片 3 · 能量 1483g
+   账户：总能量 2101587g · 当前极值 1497
+
+时间：12-31 21:52
+```
+
+当天有执行失败时会在日报末尾附「异常」原因；Token 剩余不足 7 天时会带 ⚠️ 提醒。
+手动触发工作流（Run workflow）也会推一条同样的日报，方便核对；每天 1 条，在 Server酱 免费 5 条/天的额度内。
+
+> 备选：WxPusher 极简推送（`WXPUSHER_SPT`）接口仍可用，但微信已不再通过公众号下发，需在手机安装 WxPusher App 才能看到消息，故不再作为默认通道。
 
 ---
 
@@ -134,7 +151,7 @@ zeekr-checkin/
 ├─ zeekr/                          签到核心（移植自 yixunwl/zeekr-checkin-panel，MIT）
 │   ├─ core.py crypto.py auth.py net.py rsa.py
 │   ├─ store.py                    数据层（summary.json + records/YYYY-MM.json）
-│   └─ notify.py                   WxPusher 推送
+│   └─ notify.py                   推送（Server酱 首选 / WxPusher 备选）
 ├─ docs/                           GitHub Pages 静态面板
 │   ├─ index.html style.css app.js
 │   └─ data/                       引擎自动写入（summary.json、records/）
