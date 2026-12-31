@@ -139,6 +139,34 @@
     "token_exp": "2027-12-31",
     "token_days_left": 364,
     "duration": 4.8
+   },
+   {
+    "ts": 1798693600,
+    "day": "2026-12-31",
+    "t": "13:06",
+    "acct": "90178fd169",
+    "name": "十****）",
+    "platform": "MINI",
+    "mode": "claim",
+    "tag": "手动触发",
+    "ok": true,
+    "title": "✅ 极氪签到完成",
+    "error": "",
+    "sign": null,
+    "steps": 0,
+    "debris": 0,
+    "walk": 0,
+    "integral": 0,
+    "lottery": 0,
+    "tasks": [],
+    "conclusion": "全部完成",
+    "assets": {
+     "energy_total": 2101587,
+     "integral_total": 1497
+    },
+    "token_exp": "2027-12-31",
+    "token_days_left": 364,
+    "duration": 4.3
    }
   ]
  }
