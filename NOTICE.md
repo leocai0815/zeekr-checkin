@@ -32,14 +32,6 @@
    https://github.com/CheerfulChen/longfor-sign
    参考其 GitHub Actions 模式的凭据说明与签到日历复核思路（`core/client.py`）。
 
-6. **Ronchy2000 / mm018347 epic-freebies-helper**（GPL-3.0-or-later）
-   https://github.com/mm018347/epic-freebies-helper
-   本项目的 `epic/app/`、`epic/pyproject.toml`、`epic/uv.lock`、`epic/scripts/`、`epic/README.md`、`epic/LICENSE`
-   来自该项目（Epic 周免领取、Camoufox 反检测浏览器、hCaptcha + GLM 视觉识别、结账安全护栏）。
-   `epic/freebies.py` 与 `.github/workflows/epic.yml` 为本项目新增：免登录本周免费游戏速览、
-   定时/手动工作流、失败时 Server酱 推送手动领取链接、公开仓库不上传浏览器截图/运行产物。
-   由于包含 GPL-3.0 代码，`epic/` 目录及其衍生工作流按 GPL-3.0-or-later 分发（见 `epic/LICENSE`）。
-
 ## 本项目新增部分
 
 - `run.py`：GitHub Actions 引擎入口（多账号、数据落库、WxPusher 通知）
@@ -47,8 +39,7 @@
 - `zeekr/notify.py`：WxPusher 推送
 - `login.py` / `login.bat`：本地短信登录换 Token 工具
 - `docs/`：静态 Web 面板（我的账号 / 签到记录日历 / 趋势），界面设计参考用户提供的 Zeekr-Green 截图
-- `.github/workflows/checkin.yml`：极氪/龙湖定时工作流
-- `.github/workflows/epic.yml` + `epic/`：Epic 每周免费游戏自动领取（移植自 epic-freebies-helper，GPL-3.0）
+- `.github/workflows/checkin.yml`：定时工作流
 
 ## 数据与隐私
 

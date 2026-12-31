@@ -3,7 +3,3 @@ __pycache__/
 *.pyc
 .DS_Store
 .longhu_login.json
-
-# Epic 模块运行时产物
-epic/.venv/
-epic/app/volumes/
