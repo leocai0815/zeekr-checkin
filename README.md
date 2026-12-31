@@ -145,6 +145,27 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 
 **日报**：每晚 21:35 那条 Server酱 日报会多出一段龙湖摘要（双端状态、珑珠、成长值）。
 
+### Epic 每周免费游戏（已内置，可选开启）
+
+借鉴 `Ronchy2000/mm018347 epic-freebies-helper`（GPL-3.0），代码在 `epic/`，工作流为 `.github/workflows/epic.yml`。
+每周四 16:20 UTC（北京周五 00:20，Epic 周四 11:00 美东刷新后）自动运行；也可在 Actions 页面手动触发。
+
+- **免登录速览**：每次运行先用 Epic 公开接口列出本周免费游戏（标题、截止时间），写进 Actions 运行摘要，不需要 Epic 账号。
+- **自动领取**：Camoufox 反检测浏览器 + xvfb 虚拟显示，登录/结账出现 hCaptcha 时由智谱 GLM 视觉模型识别。
+- **失败兜底**：领取失败时用现有 `SERVERCHAN_SENDKEY` 推一条 Server酱 消息，附上商店链接，点开手动领即可。
+
+需要新增的 Secrets：
+
+| Secret | 说明 |
+|---|---|
+| `EPIC_EMAIL` | Epic 账号邮箱（邮箱/短信 2FA 需关闭，或改用下面的 TOTP） |
+| `EPIC_PASSWORD` | Epic 账号密码 |
+| `EPIC_TOTP_SECRET` | 可选：开启验证器 App 两步验证时填 TOTP 密钥（Base32） |
+| `GLM_API_KEY` | 智谱开放平台 API Key（`glm-4.6v-flash` 免费模型即可） |
+
+可选 Variables（Settings → Secrets and variables → Actions → Variables）：`LLM_PROVIDER=glm`、`GLM_MODEL=glm-4.6v-flash`（默认值已是这两个，可不配）。
+想只查看本周免费游戏不登录领取：Actions →「Epic 每周免费游戏」→ Run workflow → mode 选 `list`。
+
 ---
 
 ## 四、公开 / 私有怎么选

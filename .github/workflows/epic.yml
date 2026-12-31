@@ -1,0 +1,124 @@
+name: Epic 每周免费游戏
+
+on:
+  schedule:
+    # 每周四 16:20 UTC = 北京时间周五 00:20
+    # Epic 周免在美东周四 11:00（冬令时 16:00 UTC / 夏令时 15:00 UTC）刷新，留足余量
+    - cron: "20 16 * * 4"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式：all=自动领取（需 Epic 账号 Secret）  list=只看本周免费游戏（免登录）"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - list
+
+concurrency:
+  group: epic-freebies
+  cancel-in-progress: false
+
+jobs:
+  epic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: epic
+    steps:
+      - name: 获取仓库代码
+        uses: actions/checkout@v6
+
+      - name: 本周免费游戏速览（免登录）
+        run: python3 freebies.py
+
+      - name: 仅查看模式，提前结束
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'list' }}
+        run: echo "list-only 模式：已输出本周免费游戏，不执行登录与领取。"
+
+      - name: 安装 uv
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+
+      - name: 安装 Python 3.12
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        run: uv python install 3.12
+
+      - name: 安装系统依赖（xvfb 虚拟显示等）
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxml2-dev libxslt-dev
+
+      - name: 安装 Python 依赖
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        run: uv sync
+
+      - name: 校验 hCaptcha 协议适配
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        env:
+          PYTHONPATH: app
+        run: uv run python scripts/check_hcaptcha_contract.py
+
+      - name: 安装 Camoufox 反检测浏览器（失败自动回退 Playwright Firefox）
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run camoufox fetch
+
+      - name: 安装 Playwright Firefox 备用浏览器
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        run: uv run playwright install firefox
+
+      - name: 自动领取 Epic 本周免费游戏
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        env:
+          EPIC_EMAIL: ${{ secrets.EPIC_EMAIL }}
+          EPIC_PASSWORD: ${{ secrets.EPIC_PASSWORD }}
+          EPIC_TOTP_SECRET: ${{ secrets.EPIC_TOTP_SECRET }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'glm' }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          GLM_MODEL: ${{ vars.GLM_MODEL || 'glm-4.6v-flash' }}
+          CHALLENGE_CLASSIFIER_MODEL: ${{ vars.CHALLENGE_CLASSIFIER_MODEL }}
+          IMAGE_CLASSIFIER_MODEL: ${{ vars.IMAGE_CLASSIFIER_MODEL }}
+          SPATIAL_POINT_REASONER_MODEL: ${{ vars.SPATIAL_POINT_REASONER_MODEL }}
+          SPATIAL_PATH_REASONER_MODEL: ${{ vars.SPATIAL_PATH_REASONER_MODEL }}
+          BROWSER_BACKEND: auto
+          HEADLESS: virtual
+          DISABLE_BEZIER_TRAJECTORY: false
+          ENABLE_APSCHEDULER: false
+          EPIC_MOBILE_ANDROID: "false"
+          EPIC_MOBILE_IOS: "false"
+          MPLBACKEND: Agg
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONPATH: app
+        run: |
+          echo "🚀 启动 Epic 每周免费游戏自动领取（GLM 识别验证码）..."
+          xvfb-run --auto-servernum --server-num=1 --server-args='-screen 0, 1920x1080x24' uv run python app/deploy.py
+
+      - name: 失败时 Server酱 推送手动领取链接
+        if: ${{ failure() && (github.event_name != 'workflow_dispatch' || inputs.mode != 'list') }}
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+        run: |
+          {
+            echo "## Epic 本次自动领取未完成"
+            echo
+            echo "- 常见原因：hCaptcha 未通过、Epic 风控要求人工确认、账号 2FA / 凭据配置问题、Epic 24 小时领取限制。"
+            echo "- 手动领取：https://store.epicgames.com/zh-CN/free-games"
+            echo "- 查看本次运行日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$SERVERCHAN_SENDKEY" ]; then
+            echo "未配置 SERVERCHAN_SENDKEY，跳过推送"
+            exit 0
+          fi
+          DESP="自动领取没有成功（可能遇到验证码或登录风控）。请手动领取：https://store.epicgames.com/zh-CN/free-games"
+          curl -s --max-time 25 "https://sctapi.ftqq.com/${SERVERCHAN_SENDKEY}.send" \
+            --data-urlencode "title=Epic 本周免领未成功，请手动领取" \
+            --data-urlencode "desp=${DESP}" | head -c 300
+          echo
