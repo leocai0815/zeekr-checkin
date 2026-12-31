@@ -1,6 +1,6 @@
 {
- "updated_at": "2026-12-31 13:06",
- "day": "2026-12-31",
+ "updated_at": "2027-01-01 00:14",
+ "day": "2027-01-01",
  "accounts": [
   {
    "id": "0e44cba9dc",
@@ -15,6 +15,17 @@
      "growth_value": 5289,
      "balance": 39.0,
      "updated_at": "2026-12-31 13:06"
+    },
+    {
+     "day": "2027-01-01",
+     "mini": "risk",
+     "app": "risk",
+     "mini_msg": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
+     "app_msg": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
+     "reward": 0,
+     "growth_value": 5289,
+     "balance": 39.0,
+     "updated_at": "2027-01-01 00:14"
     }
    ],
    "name": "龙湖会员 180****2669",
@@ -23,21 +34,21 @@
    "balance": 39.0,
    "expiring_lz": 0.0,
    "phone": "180****2669",
-   "token_exp": "2027-01-30",
+   "token_exp": "2027-01-31",
    "token_days_left": 30,
    "token_note": "",
    "error": "",
-   "updated_at": "2026-12-31 13:06",
+   "updated_at": "2027-01-01 00:14",
    "today": {
-    "day": "2026-12-31",
+    "day": "2027-01-01",
     "mini": {
-     "status": "already",
-     "message": "今日已签到",
+     "status": "risk",
+     "message": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
      "reward": 0
     },
     "app": {
-     "status": "already",
-     "message": "今日已签到",
+     "status": "risk",
+     "message": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
      "reward": 0
     },
     "reward": 0

@@ -1,0 +1,61 @@
+{
+ "month": "2027-01",
+ "days": {
+  "2027-01-01": [
+   {
+    "ts": 1798733661,
+    "day": "2027-01-01",
+    "t": "00:14",
+    "acct": "90178fd169",
+    "name": "十****）",
+    "platform": "MINI",
+    "mode": "all",
+    "tag": "手动触发",
+    "ok": true,
+    "title": "✅ 极氪签到完成",
+    "error": "",
+    "sign": {
+     "ok": true,
+     "already": true,
+     "streak": "连续签到7天(6/7)",
+     "streak_days": 7
+    },
+    "steps": 21364,
+    "debris": 3,
+    "walk": 300,
+    "integral": 0,
+    "lottery": 0,
+    "tasks": [
+     {
+      "name": "减碳2000g",
+      "done": false,
+      "progress": "0/1"
+     },
+     {
+      "name": "步行3000步",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "阅读文章",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "每周点赞帖子",
+      "done": true,
+      "progress": "1/1"
+     }
+    ],
+    "conclusion": "全部完成",
+    "assets": {
+     "energy_total": 2101587,
+     "integral_total": 1497
+    },
+    "token_exp": "2027-12-31",
+    "token_days_left": 364,
+    "duration": 16.3
+   }
+  ]
+ }
+}
