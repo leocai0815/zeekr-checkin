@@ -8,13 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "运行模式：all=自动领取（需 Epic 账号 Secret）  list=只看本周免费游戏（免登录）"
+        description: "运行模式：all=自动领取（需 Epic 账号 Secret）  list=只看本周免费游戏（免登录）  check=只验证运行环境与 GLM 配置（不登录 Epic）"
         required: false
         default: "all"
         type: choice
         options:
           - all
           - list
+          - check
 
 concurrency:
   group: epic-freebies
@@ -75,8 +76,18 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
         run: uv run playwright install firefox
 
+      - name: 环境自检（仅 check 模式）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'check' }}
+        env:
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'glm' }}
+          GLM_API_KEY: ${{ secrets.GLM_API_KEY }}
+          GLM_MODEL: ${{ vars.GLM_MODEL || 'glm-4.6v-flash' }}
+          PYTHONPATH: app
+        run: |
+          uv run python -c "from settings import settings; print('provider=%s model=%s llm_error=%s' % (settings.LLM_PROVIDER, settings.GLM_MODEL, settings.llm_configuration_error)); assert settings.llm_configuration_error is None"
+
       - name: 自动领取 Epic 本周免费游戏
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'list' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.mode != 'list' && inputs.mode != 'check') }}
         env:
           EPIC_EMAIL: ${{ secrets.EPIC_EMAIL }}
           EPIC_PASSWORD: ${{ secrets.EPIC_PASSWORD }}
@@ -102,7 +113,7 @@ jobs:
           xvfb-run --auto-servernum --server-num=1 --server-args='-screen 0, 1920x1080x24' uv run python app/deploy.py
 
       - name: 失败时 Server酱 推送手动领取链接
-        if: ${{ failure() && (github.event_name != 'workflow_dispatch' || inputs.mode != 'list') }}
+        if: ${{ failure() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'list' && inputs.mode != 'check')) }}
         env:
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
         run: |
