@@ -6,12 +6,32 @@
 """
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
 SERVERCHAN_URL = "https://sctapi.ftqq.com/%s.send"
 WXPUSHER_URL = "https://wxpusher.zjiecode.com/api/send/message/simple-push"
+
+
+def to_plain(text):
+    """把日报用的 Markdown 去掉标记转成纯文本（WxPusher 按纯文本展示）。"""
+    out = []
+    for raw in (text or "").splitlines():
+        s = raw.strip()
+        if not s or set(s) == {"-"} or set(s) <= {"—", "-", " "}:
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        s = re.sub(r"^#{1,6}\s*", "", s)
+        s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+        if s.startswith("- "):
+            s = "• " + s[2:]
+        out.append(s)
+    while out and out[-1] == "":
+        out.pop()
+    return "\n".join(out)
 
 
 def _post(url, data, content_type):
@@ -66,5 +86,5 @@ def send(title, content, sendkey="", spt=""):
     if sendkey:
         return send_serverchan(sendkey, title, content)
     if spt:
-        return send_wxpusher(spt, title, content)
+        return send_wxpusher(spt, title, to_plain(content))
     return ""

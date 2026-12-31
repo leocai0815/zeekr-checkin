@@ -111,25 +111,33 @@ def run_one(token, mode, tag=""):
     return rec
 
 
-def build_daily_text(summary, today_records, day, longhu_lines=None):
-    """把当天所有场次的结果整合成一条日报（每天只推这一条），含龙湖签到结果。"""
+def build_daily_text(summary, today_records, day, extra_blocks=None):
+    """把当天所有场次的结果整合成一条 Markdown 日报（每天只推这一条）。
+
+    Server酱 Turbo 的正文按 markdown 渲染：段落之间要留空行、列表用 `- `、
+    分块用 `---`，否则所有行会被挤成一段。extra_blocks 是龙湖/亚洲万里通各自的段落列表。
+    """
     accs = summary.get("accounts") or []
     signed_n = sum(1 for a in accs if a.get("signed_today"))
     short_day = day[5:] if len(day) >= 10 else day
     head = "签到日报 %s 极氪已签%d/%d" % (short_day, signed_n, len(accs))
-    lines = ["极氪签到 · %s" % day, ""]
+
+    blocks = []
+    z = ["### 🚗 极氪签到"]
     for a in accs:
         if a.get("signed_today"):
-            line = "✅ %s 已签到" % (a.get("name") or "极氪车友")
+            title = "✅ %s 已签到" % (a.get("name") or "极氪车友")
             if a.get("streak_days"):
-                line += "（连签 %d 天）" % a["streak_days"]
+                title += "（连签 %d 天）" % a["streak_days"]
         else:
-            line = "❌ %s 今日未签到" % (a.get("name") or "极氪车友")
-        lines.append(line)
+            title = "❌ %s 今日未签到" % (a.get("name") or "极氪车友")
+        z.append("")
+        z.append(title)
+        z.append("")
         t = a.get("today") or {}
-        lines.append("   今日：碎片 %d · 能量 %dg · 极值 %d" % (t.get("debris") or 0, t.get("walk") or 0, t.get("integral") or 0))
+        z.append("- 今日：碎片 %d · 能量 %dg · 极值 %d" % (t.get("debris") or 0, t.get("walk") or 0, t.get("integral") or 0))
         m = a.get("month") or {}
-        lines.append("   本月：签到 %d 天 · 碎片 %d · 能量 %dg" % (m.get("signed_days") or 0, m.get("debris") or 0, m.get("walk") or 0))
+        z.append("- 本月：签到 %d 天 · 碎片 %d · 能量 %dg" % (m.get("signed_days") or 0, m.get("debris") or 0, m.get("walk") or 0))
         assets = a.get("assets") or {}
         parts = []
         if assets.get("energy_total") is not None:
@@ -137,24 +145,25 @@ def build_daily_text(summary, today_records, day, longhu_lines=None):
         if assets.get("integral_total") is not None:
             parts.append("当前极值 %s" % assets["integral_total"])
         if parts:
-            lines.append("   账户：" + " · ".join(parts))
+            z.append("- 账户：" + " · ".join(parts))
         dl = a.get("token_days_left")
         if dl is not None and dl < 7:
-            lines.append("   ⚠️ Token 剩余 %s 天，请尽快更新" % dl)
+            z.append("- ⚠️ Token 剩余 %s 天，请尽快更新" % dl)
+    blocks.append("\n".join(z))
 
-    if longhu_lines:
-        lines.extend(longhu_lines)
-
+    for extra in extra_blocks or []:
+        if extra:
+            blocks.append("\n".join(extra).strip())
 
     errs = [r for r in today_records if not r.get("ok") and r.get("error")]
     if errs:
-        lines.append("")
-        lines.append("异常：")
+        e = ["### ⚠️ 异常"]
         for r in errs[-3:]:
-            lines.append("   %s %s：%s" % (r.get("t") or "", r.get("name") or "", str(r.get("error"))[:60]))
-    lines.append("")
-    lines.append("时间：%s" % datetime.now(store.CST).strftime("%m-%d %H:%M"))
-    return head, "\n".join(lines)
+            e.append("- %s %s：%s" % (r.get("t") or "", r.get("name") or "", str(r.get("error"))[:60]))
+        blocks.append("\n".join(e))
+
+    blocks.append("🕐 %s" % datetime.now(store.CST).strftime("%m-%d %H:%M"))
+    return head, "\n\n---\n\n".join(blocks)
 
 
 def main():
@@ -233,18 +242,18 @@ def main():
         all_recs = store.load_all_records(args.data_dir)
         day = summary.get("run_day") or store.day_of(int(time.time()))
         today_records = [r for r in all_recs if r.get("day") == day]
-        extra_lines = []
+        extra_blocks = []
         try:
             from longhu import run as longhu_run
-            extra_lines.extend(longhu_run.digest_lines(args.data_dir, day))
+            extra_blocks.append(longhu_run.digest_lines(args.data_dir, day))
         except Exception as exc:  # noqa: BLE001
             print("龙湖摘要读取失败：%s" % exc)
         try:
             from asia_miles import check as asia_miles
-            extra_lines.extend(asia_miles.digest_lines(args.data_dir, day))
+            extra_blocks.append(asia_miles.digest_lines(args.data_dir, day))
         except Exception as exc:  # noqa: BLE001
             print("亚洲万里通摘要读取失败：%s" % exc)
-        head, text = build_daily_text(summary, today_records, day, extra_lines)
+        head, text = build_daily_text(summary, today_records, day, extra_blocks)
         channel = "Server酱" if sckey else "WxPusher"
         err = notify.send(head, text, sendkey=sckey, spt=spt)
         print("\n%s 日报推送：%s" % (channel, "成功" if not err else err))

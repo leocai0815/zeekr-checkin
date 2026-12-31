@@ -369,26 +369,26 @@ def digest_lines(data_dir, day=None, stale_after=45):
         days = (expiry - d0).days
     except Exception:  # noqa: BLE001
         return []
-    lines = ["———", "亚洲万里通（里数有效期）"]
+    lines = ["### ✈️ 亚洲万里通", ""]
     bal = doc.get("balance_masked") or ""
     suffix = "（里数 %s）" % bal if bal else ""
     if days < 0:
-        lines.append("🚨 里数已过期 %d 天%s；有需求请联系国泰客服咨询" % (-days, suffix))
+        lines.append("- 🚨 里数已过期 %d 天%s；有需求请联系国泰客服咨询" % (-days, suffix))
     elif days <= URGENT_DAYS:
         lines.append(
-            "🚨 里数 %d 天内到期：有效期至 %s，还剩 %d 天%s。尽快赚取或兑换 1 次里数，即可续期 18 个月"
+            "- 🚨 里数 %d 天内到期：有效期至 %s，还剩 %d 天%s。尽快赚取或兑换 1 次里数，即可续期 18 个月"
             % (URGENT_DAYS, doc["expiry"], days, suffix)
         )
     elif days <= WARN_DAYS:
         lines.append(
-            "⚠️ 里数 %d 天内到期：有效期至 %s，还剩 %d 天%s。赚取或兑换 1 次里数即可续期 18 个月"
+            "- ⚠️ 里数 %d 天内到期：有效期至 %s，还剩 %d 天%s。赚取或兑换 1 次里数即可续期 18 个月"
             % (WARN_DAYS, doc["expiry"], days, suffix)
         )
     else:
-        lines.append("里数 %s · 有效期至 %s（还剩 %d 天）" % (bal or "-", doc["expiry"], days))
+        lines.append("- 里数 %s · 有效期至 %s（还剩 %d 天）" % (bal or "-", doc["expiry"], days))
     stale = _stale_days(doc, today)
     if stale is not None and stale > stale_after:
-        lines.append("   ⚠️ 已 %d 天没收到新的账户概要邮件，数据截至 %s，建议登录国泰官网核对" % (stale, doc.get("as_of") or doc.get("source_date")))
+        lines.append("- ⚠️ 已 %d 天没收到新的账户概要邮件，数据截至 %s，建议登录国泰官网核对" % (stale, doc.get("as_of") or doc.get("source_date")))
     return lines
 
 

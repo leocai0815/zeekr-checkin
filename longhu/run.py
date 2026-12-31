@@ -264,7 +264,7 @@ def digest_lines(data_dir, day):
     accs = doc.get("accounts") or []
     if not accs:
         return []
-    lines = ["———", "龙湖天街（珑珠）"]
+    lines = ["### 🏬 龙湖天街", ""]
     for a in accs:
         t = a.get("today") or {}
         if t.get("day") != day:
@@ -273,18 +273,18 @@ def digest_lines(data_dir, day):
         else:
             mini = (t.get("mini") or {})
             app = (t.get("app") or {})
-            lines.append("%s 小程序 %s" % (_icon(mini.get("status")), _label(mini)))
-            lines.append("%s App入口 %s" % (_icon(app.get("status")), _label(app)))
+            lines.append("- %s 小程序：%s" % (_icon(mini.get("status")), _label(mini)))
+            lines.append("- %s App 入口：%s" % (_icon(app.get("status")), _label(app)))
         assets = []
         if a.get("balance") is not None:
             assets.append("珑珠 %s" % _num(a.get("balance")))
         if a.get("growth_value") is not None:
             assets.append("成长值 %s%s" % (a.get("growth_value"), ("（%s）" % a["level_name"]) if a.get("level_name") else ""))
         if assets:
-            lines.append("   账户：" + " · ".join(assets))
+            lines.append("- 账户：" + " · ".join(assets))
         dl = a.get("token_days_left")
         if dl is not None and dl < 7:
-            lines.append("   ⚠️ 龙湖 token 剩余 %s 天，请尽快重新登录" % dl)
+            lines.append("- ⚠️ 龙湖 token 剩余 %s 天，请尽快重新登录" % dl)
     return lines
 
 

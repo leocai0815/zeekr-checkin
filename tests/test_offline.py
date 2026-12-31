@@ -130,6 +130,53 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(s["history"]), 14)
 
 
+class DailyReportTest(unittest.TestCase):
+    """日报 Markdown 排版：分块标题、空行、列表、分隔线，以及 WxPusher 纯文本降级。"""
+
+    SUMMARY = {
+        "accounts": [
+            {
+                "name": "十****）",
+                "signed_today": True,
+                "streak_days": 7,
+                "today": {"debris": 4, "walk": 11804, "integral": 0},
+                "month": {"signed_days": 1, "debris": 4, "walk": 11804},
+                "assets": {"energy_total": 2113391, "integral_total": 1498},
+                "token_days_left": 364,
+            }
+        ]
+    }
+
+    def test_markdown_blocks(self):
+        from run import build_daily_text
+
+        extra = [["### 🏬 龙湖天街", "", "- ✅ 小程序：今日已签", "- 账户：珑珠 39"],
+                 ["### ✈️ 亚洲万里通", "", "- 里数 359,*** · 有效期至 2027-09-30（还剩 272 天）"]]
+        head, text = build_daily_text(self.SUMMARY, [], "2027-01-01", extra)
+        self.assertEqual(head, "签到日报 01-01 极氪已签1/1")
+        # 三个分块各自成段，用分隔线隔开
+        self.assertEqual(text.count("### "), 3)
+        self.assertEqual(text.count("\n\n---\n\n"), 3)
+        # 小块内部：标题行后必须空一行，列表项单独成行
+        self.assertIn("### 🚗 极氪签到\n\n", text)
+        self.assertIn("\n- 今日：碎片 4 · 能量 11804g · 极值 0\n- 本月：签到 1 天", text)
+        self.assertIn("- 账户：总能量 2113391g · 当前极值 1498", text)
+        # 名字里的星号原样保留，整行不加粗（避免与掩码星号冲突）
+        self.assertIn("✅ 十****） 已签到（连签 7 天）", text)
+        self.assertNotIn("**✅", text)
+
+    def test_plain_fallback(self):
+        from zeekr import notify
+
+        md = "### 🚗 极氪签到\n\n✅ 十****） 已签到\n\n- 今日：碎片 4\n\n---\n\n🕐 01-01 07:11"
+        plain = notify.to_plain(md)
+        self.assertNotIn("###", plain)
+        self.assertNotIn("---", plain)
+        self.assertIn("🚗 极氪签到", plain)
+        self.assertIn("✅ 十****） 已签到", plain)
+        self.assertIn("• 今日：碎片 4", plain)
+
+
 class LonghuTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix="longhu-data-")
