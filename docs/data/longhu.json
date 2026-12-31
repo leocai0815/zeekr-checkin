@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-01 00:14",
+ "updated_at": "2027-01-01 01:07",
  "day": "2027-01-01",
  "accounts": [
   {
@@ -25,10 +25,10 @@
      "reward": 0,
      "growth_value": 5289,
      "balance": 39.0,
-     "updated_at": "2027-01-01 00:14"
+     "updated_at": "2027-01-01 01:07"
     }
    ],
-   "name": "龙湖会员 180****2669",
+   "name": "龙湖会员",
    "growth_value": 5289,
    "level_name": "V4",
    "balance": 39.0,
@@ -36,19 +36,19 @@
    "phone": "180****2669",
    "token_exp": "2027-01-31",
    "token_days_left": 30,
-   "token_note": "",
-   "error": "",
-   "updated_at": "2027-01-01 00:14",
+   "token_note": "续期失败：<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body bgcolor=\"white\">\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and",
+   "error": "续期失败：<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body bgcolor=\"white\">\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and",
+   "updated_at": "2027-01-01 01:07",
    "today": {
     "day": "2027-01-01",
     "mini": {
-     "status": "risk",
-     "message": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
+     "status": "fail",
+     "message": "签到失败：<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body bgcolor=\"white\">\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and（code=parse_error）",
      "reward": 0
     },
     "app": {
-     "status": "risk",
-     "message": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
+     "status": "fail",
+     "message": "签到失败：<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body bgcolor=\"white\">\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and（code=parse_error）",
      "reward": 0
     },
     "reward": 0
