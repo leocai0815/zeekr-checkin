@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-01 04:40",
+ "updated_at": "2027-01-01 07:08",
  "day": "2027-01-01",
  "accounts": [
   {
@@ -49,6 +49,47 @@
     "app": {
      "status": "fail",
      "message": "鉴权失败：token 已失效，需要重新登录",
+     "reward": 0
+    },
+    "reward": 0
+   }
+  },
+  {
+   "id": "05d7816ca2",
+   "history": [
+    {
+     "day": "2027-01-01",
+     "mini": "already",
+     "app": "already",
+     "mini_msg": "今日已签到",
+     "app_msg": "今日已签到",
+     "reward": 0,
+     "growth_value": 4496,
+     "balance": 39.0,
+     "updated_at": "2027-01-01 07:08"
+    }
+   ],
+   "name": "龙湖会员 180****2669",
+   "growth_value": 4496,
+   "level_name": "V4",
+   "balance": 39.0,
+   "expiring_lz": 0.0,
+   "phone": "180****2669",
+   "token_exp": "2027-01-31",
+   "token_days_left": 30,
+   "token_note": "",
+   "error": "",
+   "updated_at": "2027-01-01 07:08",
+   "today": {
+    "day": "2027-01-01",
+    "mini": {
+     "status": "already",
+     "message": "今日已签到",
+     "reward": 0
+    },
+    "app": {
+     "status": "already",
+     "message": "今日已签到",
      "reward": 0
     },
     "reward": 0
