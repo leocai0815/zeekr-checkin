@@ -165,6 +165,7 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 
 可选 Variables（Settings → Secrets and variables → Actions → Variables）：`LLM_PROVIDER=glm`、`GLM_MODEL=glm-4.6v-flash`（默认值已是这两个，可不配）。
 想只查看本周免费游戏不登录领取：Actions →「Epic 每周免费游戏」→ Run workflow → mode 选 `list`。
+想先验证环境是否正常（安装依赖、校验 GLM 配置，不登录 Epic）：mode 选 `check`。
 
 ---
 
