@@ -145,6 +145,35 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 
 **日报**：每晚 21:35 那条 Server酱 日报会多出一段龙湖摘要（双端状态、珑珠、成长值）。
 
+### Epic 每周免费游戏（已内置，可选开启）
+
+实现参考 `Revadike/epicgames-freebies-claimer` V2.0.0（MIT），源码在 `epic/`，工作流 `.github/workflows/epic.yml`。走 Epic 官方启动器的登录（PKCE + DPoP）与 `quickPurchase` 接口，不打开网页结账，**不需要验证码识别、不需要 GLM Key、不需要关闭两步验证**。
+
+**工作方式**
+- 每天 16:30 UTC（北京次日 00:30）自动运行，覆盖周四晚的周免刷新和 12 月节日每日限免；也可在 Actions 页面手动触发（`mode=claim` 领取、`mode=inspect` 只读检查）。
+- 成功不推送微信；失败或登录过期时用 Server酱 推送手动领取链接。
+- 同一账号强制串行运行（refresh token 每次刷新都会轮换，并发会导致登录态失效）。
+
+**首次准备（只需一次，在本机完成）**
+1. 安装 Node.js 26（https://nodejs.org 下载 LTS 版）。
+2. 在仓库的 `epic/` 目录运行 `node src/cli.ts --login`，用浏览器打开它打印的链接完成 Epic 登录（两步验证照常输入；SSH/无浏览器环境改用 `--alt-login` 后粘贴回调 URL）。
+3. 登录成功后会生成 `epic/data/accounts.json`，把它转成 base64 存入 GitHub Secret，任选一种：
+   - Git Bash / Linux / macOS：`base64 -w0 epic/data/accounts.json`
+   - 装有 Node.js：`node -e "console.log(require('fs').readFileSync('epic/data/accounts.json').toString('base64'))"`
+4. 到仓库 Settings → Secrets 添加：
+
+| Secret | 内容 |
+|---|---|
+| `EPIC_ACCOUNTS_JSON` | 第 3 步得到的 base64（必填） |
+| `EPIC_SECRETS_TOKEN` | 能写仓库 Secret 的令牌（长期 PAT），用于回写每次刷新后轮换的新 refresh token（强烈建议配置） |
+| `EPIC_CONFIG_JSON` | 可选：`epic/data/config.json` 的 base64；不填使用默认配置 |
+
+5. 到 Actions →「Epic 每周免费游戏」→ Run workflow → `mode=inspect` 跑一次，确认能读到账号与本周免费游戏。
+
+**注意**
+- refresh token 每次刷新都会轮换，必须靠 `EPIC_SECRETS_TOKEN` 回写 Secret；没配或回写失败时，下次运行会报「登录已过期」，在本机重跑第 2 步并更新 `EPIC_ACCOUNTS_JSON` 即可（约 1 分钟）。
+- 登录态属于账号凭据，只放 Secret；`epic/data/accounts.json`、`epic/data/logs/`、`epic/data/config.json` 已在 `.gitignore` 中。
+
 ---
 
 ## 四、公开 / 私有怎么选
@@ -175,7 +204,11 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 
 ```
 zeekr-checkin/
-├─ .github/workflows/checkin.yml   定时签到工作流（3 条 cron + 手动触发）
+├─ .github/workflows/checkin.yml   极氪/龙湖定时签到工作流（3 条 cron + 手动触发）
+├─ .github/workflows/epic.yml      Epic 每周免费游戏工作流（每日 16:30 UTC + 手动触发）
+├─ epic/                           Epic 免费游戏领取（移植自 Revadike/epicgames-freebies-claimer V2.0.0，MIT）
+│   ├─ src/                        TypeScript 源码（零运行依赖，Node 26 直接运行）
+│   └─ data/config.example.json    默认配置示例（accounts.json 不入库）
 ├─ run.py                          引擎入口（多账号 / 写数据 / 通知）
 ├─ login.py, login.bat             本机短信登录换 Token
 ├─ zeekr/                          极氪签到核心（移植自 yixunwl/zeekr-checkin-panel，MIT）

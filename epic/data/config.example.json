@@ -1,0 +1,9 @@
+{
+  "loop": false,
+  "delay": 1440,
+  "checkForUpdates": true,
+  "webhookUrl": null,
+  "webhookFormat": "json",
+  "notifyIfNoUnclaimedFreebies": false,
+  "acceptEulas": false
+}

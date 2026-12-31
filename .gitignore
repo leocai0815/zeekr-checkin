@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .DS_Store
 .longhu_login.json
+
+# Epic 模块运行时产物（含账号凭据，绝不入库）
+epic/data/accounts.json
+epic/data/config.json
+epic/data/logs/

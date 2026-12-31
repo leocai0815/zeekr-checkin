@@ -1,0 +1,168 @@
+name: Epic 每周免费游戏
+
+# 实现参考 Revadike/epicgames-freebies-claimer V2.0.0（MIT）：
+# 走 Epic 官方启动器的登录（PKCE + DPoP）与 quickPurchase 接口，不打开网页、不需要验证码识别。
+# 首次登录需在本机完成一次，并把 data/accounts.json 的 base64 存入 Secret EPIC_ACCOUNTS_JSON。
+
+on:
+  schedule:
+    # 每天 16:30 UTC（北京次日 00:30）：覆盖每周四 11:00 美东（16:00 UTC 冬令时）的周免刷新，
+    # 以及 12 月节日促销期间每天一款的限免。
+    - cron: "30 16 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "运行模式：claim=领取本周免费游戏  inspect=只读检查（不领取）"
+        required: false
+        default: "claim"
+        type: choice
+        options:
+          - claim
+          - inspect
+
+permissions:
+  contents: read
+
+# 同一账号同一时间只能有一个运行：refresh token 每次刷新都会轮换，并发会导致登录态失效。
+concurrency:
+  group: epic-freebies
+  cancel-in-progress: false
+
+jobs:
+  epic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v7
+
+      - name: 安装 Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - name: 准备登录态与配置
+        id: prepare
+        env:
+          EPIC_ACCOUNTS_JSON: ${{ secrets.EPIC_ACCOUNTS_JSON }}
+          EPIC_CONFIG_JSON: ${{ secrets.EPIC_CONFIG_JSON }}
+        run: |
+          set -euo pipefail
+          mkdir -p epic/data
+          echo "ready=0" >> "$GITHUB_OUTPUT"
+          if [ -z "${EPIC_ACCOUNTS_JSON:-}" ]; then
+            echo "::warning::尚未配置 EPIC_ACCOUNTS_JSON，本次跳过（首次登录步骤见 README）"
+            {
+              echo "## Epic 每周免费游戏"
+              echo
+              echo "- 尚未配置 EPIC_ACCOUNTS_JSON，本次跳过。请先在本机完成一次 Epic 登录，把 data/accounts.json 的 base64 写入仓库 Secret。"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '%s' "${EPIC_ACCOUNTS_JSON}" | tr -d '\r\n ' | base64 -d > epic/data/accounts.json
+          if [ -n "${EPIC_CONFIG_JSON:-}" ]; then
+            printf '%s' "${EPIC_CONFIG_JSON}" | tr -d '\r\n ' | base64 -d > epic/data/config.json
+          else
+            cp epic/data/config.example.json epic/data/config.json
+          fi
+          echo "ready=1" >> "$GITHUB_OUTPUT"
+
+      - name: 领取免费游戏
+        id: run
+        if: steps.prepare.outputs.ready == '1'
+        working-directory: epic
+        env:
+          MODE: ${{ inputs.mode || 'claim' }}
+        run: |
+          set +e
+          mkdir -p /tmp/epic
+          if [ "$MODE" = "inspect" ]; then
+            node src/cli.ts --no-update-check --inspect 2>&1 | tee /tmp/epic/run.log
+          else
+            node src/cli.ts --no-update-check 2>&1 | tee /tmp/epic/run.log
+          fi
+          code=${PIPESTATUS[0]}
+          echo "exit_code=${code}" >> "$GITHUB_OUTPUT"
+          echo "---- exit_code=${code} ----"
+          exit 0
+
+      - name: 回写轮换后的登录态
+        if: always() && steps.prepare.outputs.ready == '1'
+        env:
+          GH_TOKEN: ${{ secrets.EPIC_SECRETS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -f epic/data/accounts.json ]; then
+            echo "epic/data/accounts.json 不存在，跳过回写"
+            exit 0
+          fi
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning::未配置 EPIC_SECRETS_TOKEN，轮换后的登录态无法回写 Secret；下次运行可能提示登录过期，需要重新登录一次"
+            exit 0
+          fi
+          if base64 -w0 epic/data/accounts.json | gh secret set EPIC_ACCOUNTS_JSON --repo "${GITHUB_REPOSITORY}"; then
+            echo "已回写轮换后的 EPIC_ACCOUNTS_JSON"
+          else
+            echo "::error::回写 EPIC_ACCOUNTS_JSON 失败；下次运行可能因登录态过期而失败，需要重新登录一次"
+            exit 1
+          fi
+
+      - name: 结果摘要与失败推送
+        if: always()
+        env:
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          READY: ${{ steps.prepare.outputs.ready }}
+          MODE: ${{ inputs.mode || 'claim' }}
+          CLAIM_CODE: ${{ steps.run.outputs.exit_code }}
+        run: |
+          set +e
+          LOG=/tmp/epic/run.log
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          GAME_URL="https://store.epicgames.com/zh-CN/free-games"
+          CODE="${CLAIM_CODE:-}"
+
+          if [ "$READY" != "1" ]; then
+            echo "未配置 EPIC_ACCOUNTS_JSON，跳过结果判断"
+            exit 0
+          fi
+
+          {
+            echo "## Epic 每周免费游戏"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$LOG" ]; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            sed 's/\x1b\[[0-9;]*m//g' "$LOG" | tail -40 >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$MODE" = "inspect" ]; then
+            echo "- 只读检查模式，未执行领取。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$CODE" = "0" ]; then
+            echo "- 结果：成功（已领取或此前已入库），不推送微信。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$CODE" = "2" ]; then
+            TITLE="Epic 登录已过期，需重新登录一次"
+            BODY="登录态已失效或未成功回写 Secret。请在本机重新执行一次登录并更新 EPIC_ACCOUNTS_JSON（步骤见 README）。手动领取：${GAME_URL}"
+          elif [ "$CODE" = "1" ]; then
+            TITLE="Epic 领取失败，请手动领取"
+            BODY="本次运行返回错误，请查看运行日志。手动领取：${GAME_URL}"
+          else
+            TITLE="Epic 领取异常结束"
+            BODY="退出码 ${CODE:-unknown}，请查看运行日志。手动领取：${GAME_URL}"
+          fi
+
+          echo "- **${TITLE}**" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "${SERVERCHAN_SENDKEY:-}" ]; then
+            echo "未配置 SERVERCHAN_SENDKEY，跳过推送"
+            exit 0
+          fi
+          curl -s --max-time 25 "https://sctapi.ftqq.com/${SERVERCHAN_SENDKEY}.send" \
+            --data-urlencode "title=${TITLE}" \
+            --data-urlencode "desp=${BODY} 运行日志：${RUN_URL}" | head -c 200
+          echo

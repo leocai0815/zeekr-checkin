@@ -32,6 +32,12 @@
    https://github.com/CheerfulChen/longfor-sign
    参考其 GitHub Actions 模式的凭据说明与签到日历复核思路（`core/client.py`）。
 
+6. **Revadike/epicgames-freebies-claimer**（MIT License）
+   https://github.com/Revadike/epicgames-freebies-claimer
+   `epic/` 目录（`src/`、`package.json`、`LICENSE`、`README.md`、`data/config.example.json`）取自该项目 V2.0.0。
+   本项目新增 `.github/workflows/epic.yml`（GitHub Actions 定时领取、Secret 存储与 refresh token 回写、
+   结果摘要与 Server酱 失败推送），并在 README 补充首次登录与配置说明。
+
 ## 本项目新增部分
 
 - `run.py`：GitHub Actions 引擎入口（多账号、数据落库、WxPusher 通知）
@@ -39,7 +45,8 @@
 - `zeekr/notify.py`：WxPusher 推送
 - `login.py` / `login.bat`：本地短信登录换 Token 工具
 - `docs/`：静态 Web 面板（我的账号 / 签到记录日历 / 趋势），界面设计参考用户提供的 Zeekr-Green 截图
-- `.github/workflows/checkin.yml`：定时工作流
+- `.github/workflows/checkin.yml`：极氪/龙湖定时工作流
+- `.github/workflows/epic.yml`：Epic 每周免费游戏定时领取工作流
 
 ## 数据与隐私
 
