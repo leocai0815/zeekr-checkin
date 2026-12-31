@@ -57,6 +57,9 @@ jobs:
           NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
         run: python asia_miles/check.py
 
+      - name: 安装龙湖滑块求解依赖（仅风控时需要）
+        run: npm install --prefix longhu/tools playwright-core --no-save --no-audit --no-fund --silent
+
       - name: 龙湖天街签到
         env:
           LONGFOR_TOKEN: ${{ secrets.LONGFOR_TOKEN }}
@@ -64,7 +67,10 @@ jobs:
           LONGFOR_NAME: ${{ secrets.LONGFOR_NAME }}
           LONGFOR_APP_MODE: ${{ secrets.LONGFOR_APP_MODE }}
           LONGFOR_CAPTCHA: ${{ secrets.LONGFOR_CAPTCHA }}
-        run: python longhu/run.py
+        run: |
+          export LONGHU_CAPTCHA="auto"
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          python longhu/run.py
 
       - name: 执行签到
         env:

@@ -8,3 +8,7 @@ __pycache__/
 epic/data/accounts.json
 epic/data/config.json
 epic/data/logs/
+
+# 龙湖滑块求解依赖（npm 安装，不入库）
+longhu/tools/node_modules/
+longhu/tools/package-lock.json

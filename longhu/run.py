@@ -102,6 +102,24 @@ def _merge_day(history, entry):
     return history
 
 
+def _auto_captcha(account):
+    """风控要求人机验证时，自动用当前指纹过一次滑块；未开启返回 ("", "off")。"""
+    try:
+        from longhu import captcha
+    except Exception as exc:  # noqa: BLE001
+        return "", "滑块模块不可用：%s" % exc
+    mode = captcha.mode_from_env()
+    if mode == "off":
+        return "", "off"
+    device = (account.get("dx_token") or "").strip()
+    if not device:
+        return "", "缺少设备指纹"
+    token, why = captcha.solve(device, mode=mode)
+    if token:
+        return "%s:%s" % (token, device), "ok"
+    return "", why
+
+
 def _app_mode_of(raw):
     mode = (raw or "auto").strip().lower()
     return mode if mode in ("auto", "manual", "off") else "auto"
@@ -170,6 +188,13 @@ def run_account(account, app_mode="auto", captcha="", tag=""):
         if st == "risk" and pending_captcha:
             print("  %s：命中风控，使用提供的滑块凭证重试一次..." % label.strip())
             st, msg, reward = client.checkin(account, item["activity_no"], "", captcha_token=pending_captcha)
+        if st == "risk" and not pending_captcha:
+            solved, why = _auto_captcha(account)
+            if solved:
+                print("  %s：命中风控，自动过一次滑块后重试一次..." % label.strip())
+                st, msg, reward = client.checkin(account, item["activity_no"], "", captcha_token=solved)
+            elif why and why != "off":
+                print("  %s：滑块未完成 — %s" % (label.strip(), why))
         result["entrances"][key] = {"status": st, "message": msg, "reward": reward}
         result["reward"] += reward
         print("  %s：%s — %s" % (label.strip(), STATUS_TEXT.get(st, st), msg))
