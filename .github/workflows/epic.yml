@@ -24,7 +24,7 @@ concurrency:
 jobs:
   epic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: epic
@@ -87,6 +87,8 @@ jobs:
           uv run python -c "from settings import settings; print('provider=%s model=%s llm_error=%s' % (settings.LLM_PROVIDER, settings.GLM_MODEL, settings.llm_configuration_error)); assert settings.llm_configuration_error is None"
 
       - name: 自动领取 Epic 本周免费游戏
+        id: claim
+        timeout-minutes: 40
         if: ${{ github.event_name != 'workflow_dispatch' || (inputs.mode != 'list' && inputs.mode != 'check') }}
         env:
           EPIC_EMAIL: ${{ secrets.EPIC_EMAIL }}
@@ -112,24 +114,69 @@ jobs:
           echo "🚀 启动 Epic 每周免费游戏自动领取（GLM 识别验证码）..."
           xvfb-run --auto-servernum --server-num=1 --server-args='-screen 0, 1920x1080x24' uv run python app/deploy.py
 
-      - name: 失败时 Server酱 推送手动领取链接
-        if: ${{ failure() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'list' && inputs.mode != 'check')) }}
+      - name: 结果摘要与失败兜底推送
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'list' || inputs.mode == 'check')) }}
         env:
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          CLAIM_OUTCOME: ${{ steps.claim.outcome }}
         run: |
+          LOG="app/volumes/logs/runtime.log"
+          [ -f "$LOG" ] || LOG="/dev/null"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          GAME_URL="https://store.epicgames.com/zh-CN/free-games"
+
+          ok=0
+          if [ "$CLAIM_OUTCOME" = "success" ] && grep -Eq "Successfully collected cart games|Confirmed [0-9]+ instant claim|All week-free games are already in the library|Successfully claimed" "$LOG"; then
+            ok=1
+          fi
+
+          if [ "$ok" = "1" ]; then
+            title="Epic 本周免领已完成"
+            detail="本次运行成功：免费游戏已在库中，或本周游戏此前已领取。"
+            push=0
+          elif grep -Eq "24-hour free-game limit|unable to download any more free games|wait 24 hours" "$LOG"; then
+            title="Epic 本周免领未成功：触发 24 小时限领"
+            detail="Epic 提示该账号 24 小时内领取次数已达上限，本次未确认领取成功。请 24 小时后再试，或手动领取。"
+            push=1
+          elif [ "$CLAIM_OUTCOME" = "cancelled" ]; then
+            title="Epic 本周免领未成功：运行超时"
+            detail="领取步骤超过 40 分钟被中止（常见原因是验证码长时间未通过）。请手动领取。"
+            push=1
+          elif grep -q "GLM quota/rate limit" "$LOG"; then
+            title="Epic 本周免领未成功：验证码识别模型繁忙"
+            detail="智谱免费模型 glm-4.6v-flash 返回 429（访问量过大），登录页验证码未通过，未进入两步验证与领取步骤。请手动领取，或在智谱充值后改用 glm-4.6v。"
+            push=1
+          elif grep -Eq "requires two-factor authentication|2FA is still enabled" "$LOG"; then
+            title="Epic 本周免领未成功：两步验证未通过"
+            detail="Epic 要求两步验证，请检查仓库 Secret 中的 EPIC_TOTP_SECRET 是否为验证器密钥。"
+            push=1
+          elif grep -Eq "privacy-policy|MFA setup prompt" "$LOG"; then
+            title="Epic 本周免领未成功：需要人工确认"
+            detail="Epic 弹出隐私政策或两步验证引导页，需在正常浏览器手动确认一次。"
+            push=1
+          else
+            title="Epic 本周免领未成功，请手动领取"
+            detail="自动领取没有完成（退出状态：${CLAIM_OUTCOME:-unknown}），请手动领取或查看运行日志。"
+            push=1
+          fi
+
           {
-            echo "## Epic 本次自动领取未完成"
+            echo "## ${title}"
             echo
-            echo "- 常见原因：hCaptcha 未通过、Epic 风控要求人工确认、账号 2FA / 凭据配置问题、Epic 24 小时领取限制。"
-            echo "- 手动领取：https://store.epicgames.com/zh-CN/free-games"
-            echo "- 查看本次运行日志：${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- ${detail}"
+            echo "- 手动领取：${GAME_URL}"
+            echo "- 运行日志：${RUN_URL}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$push" != "1" ]; then
+            echo "本次运行正常，不推送失败提醒"
+            exit 0
+          fi
           if [ -z "$SERVERCHAN_SENDKEY" ]; then
             echo "未配置 SERVERCHAN_SENDKEY，跳过推送"
             exit 0
           fi
-          DESP="自动领取没有成功（可能遇到验证码或登录风控）。请手动领取：https://store.epicgames.com/zh-CN/free-games"
           curl -s --max-time 25 "https://sctapi.ftqq.com/${SERVERCHAN_SENDKEY}.send" \
-            --data-urlencode "title=Epic 本周免领未成功，请手动领取" \
-            --data-urlencode "desp=${DESP}" | head -c 300
+            --data-urlencode "title=${title}" \
+            --data-urlencode "desp=${detail} 手动领取：${GAME_URL} 运行日志：${RUN_URL}" | head -c 300
           echo
