@@ -1,0 +1,78 @@
+name: 极氪自动签到
+
+on:
+  schedule:
+    # 时间均为 UTC，北京时间 = UTC+8
+    - cron: "10 0 * * *"    # 北京 08:10 早间场（全流程）
+    - cron: "5 13 * * *"    # 北京 21:05 晚间场（全流程兜底：早上失败/没跑时自动补签）
+    - cron: "35 13 * * *"   # 北京 21:35 只领取（补领延迟入账的碎片/能量球/极值）
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "执行模式：all=全流程  claim=只领取  sign=只签到"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - claim
+          - sign
+
+concurrency:
+  group: zeekr-checkin
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: 获取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 执行签到
+        env:
+          ZEEKR_TOKEN: ${{ secrets.ZEEKR_TOKEN }}
+          ZEEKR_TOKENS: ${{ secrets.ZEEKR_TOKENS }}
+          WXPUSHER_SPT: ${{ secrets.WXPUSHER_SPT }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          MODE="$INPUT_MODE"
+          TAG="手动触发"
+          if [ -z "$MODE" ]; then
+            if [ "$SCHEDULE" = "35 13 * * *" ]; then
+              MODE="claim"; TAG="晚间补领"
+            elif [ "$SCHEDULE" = "5 13 * * *" ]; then
+              MODE="all"; TAG="晚间场"
+            else
+              MODE="all"; TAG="早间场"
+            fi
+          fi
+          JITTER=12
+          if [ "$MODE" = "claim" ]; then JITTER=3; fi
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then JITTER=0; fi
+          echo "模式=$MODE 场次=$TAG 随机等待上限=${JITTER}分钟"
+          python run.py --mode "$MODE" --tag "$TAG" --jitter-max "$JITTER"
+
+      - name: 保存签到数据（面板数据源）
+        if: always()
+        run: |
+          git config user.name "zeekr-bot"
+          git config user.email "zeekr-bot@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "数据无变化，无需提交"
+          else
+            git commit -m "data: $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M') 签到记录"
+            git push
+          fi

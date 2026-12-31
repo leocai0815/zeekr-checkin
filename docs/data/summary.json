@@ -1,0 +1,153 @@
+{
+ "updated_at": "2026-12-31 11:24",
+ "run_day": "2026-12-31",
+ "today": {
+  "date": "2026-12-31",
+  "signed": 1,
+  "accounts": 1,
+  "debris": 3,
+  "walk": 1483,
+  "integral": 0
+ },
+ "accounts": [
+  {
+   "id": "90178fd169",
+   "name": "十****）",
+   "platform": "MINI",
+   "token_exp": "2027-12-31",
+   "token_days_left": 364,
+   "last_run": "2026-12-31 11:24",
+   "last_status": "✅ 极氪签到完成",
+   "streak_days": 7,
+   "signed_today": true,
+   "signed_days": 1,
+   "runs": 2,
+   "ok_runs": 2,
+   "assets": {
+    "energy_total": 2101587,
+    "integral_total": 0
+   },
+   "today": {
+    "debris": 3,
+    "walk": 1483,
+    "integral": 0,
+    "lottery": 0
+   },
+   "month": {
+    "debris": 3,
+    "walk": 1483,
+    "integral": 0,
+    "lottery": 0,
+    "signed_days": 1,
+    "runs": 2
+   },
+   "all": {
+    "debris": 3,
+    "walk": 1483,
+    "integral": 0,
+    "lottery": 0
+   },
+   "today_date": "2026-12-31"
+  }
+ ],
+ "history": [
+  {
+   "day": "2026-12-18",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-19",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-20",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-21",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-22",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-23",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-24",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-25",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-26",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-27",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-28",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-29",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-30",
+   "debris": 0,
+   "walk": 0,
+   "integral": 0,
+   "runs": 0
+  },
+  {
+   "day": "2026-12-31",
+   "debris": 3,
+   "walk": 1483,
+   "integral": 0,
+   "runs": 2
+  }
+ ]
+}

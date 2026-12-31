@@ -1,0 +1,143 @@
+# 极氪自动签到 · GitHub Actions 免服务器 + Web 面板
+
+每天北京时间早上自动完成极氪 App 签到、步数上报、阅读文章、每周点赞、领取奖励（碎片 / 能量球 / 极值），
+结果写进仓库里的 JSON，GitHub Pages 上的 Web 面板直接展示（我的账号 / 签到记录日历 / 趋势）。
+
+> 非官方工具，仅限本人账号自用；接口随时可能变动，详见 NOTICE.md。
+
+---
+
+## 一、整体是怎么跑的（先看 1 分钟）
+
+```
+GitHub Actions（每天 3 次定时，白嫖免费额度）
+   ├─ 北京 08:10 早间场：全流程（随机等 0~12 分钟再执行）
+   ├─ 北京 21:05 晚间场：全流程兜底（早上失败/没跑时自动补上）
+   └─ 北京 21:35 补领：把延迟 1~3 分钟入账的奖励再领一轮
+        │  跑完把结果写进 docs/data/*.json 并自动 commit
+        ▼
+GitHub Pages（静态面板，手机/电脑浏览器打开）
+  我的账号 ｜ 签到记录（月历） ｜ 趋势
+```
+
+凭据（极氪 Token、WxPusher SPT）只放在仓库的 **Secrets**（加密）里，不会进代码，也不会进数据文件。
+
+---
+
+## 二、一次性准备（约 10 分钟）
+
+### 第 1 步：拿到极氪 Token（本机操作一次，约 1 分钟）
+
+1. 双击本目录里的 **`login.bat`**（需要电脑装过 Python，已装好）。
+2. 输入极氪账号手机号 → 收到短信后输入验证码。
+3. 屏幕会打印出一整行以 `Bearer eyJ...` 开头的长字符串，同时保存到同目录 `token.txt`。
+4. 复制这一整行（**包含 `Bearer` 和后面的空格**）。
+
+> Token 有效期约一年，手机 App 里「退出登录」会使它失效。到期或失效后重跑一次 `login.bat` 即可。
+
+### 第 2 步：把代码放进你的 GitHub 仓库
+
+1. 打开 https://github.com/new 新建仓库：
+   - 仓库名：`zeekr-checkin`
+   - 可见性：**Public**（GitHub 免费账号的 Pages 只支持公开仓库，见文末「公开/私有怎么选」）
+   - 不要勾选任何初始化文件（README / .gitignore 都别勾），直接点 Create repository。
+2. 在新建好的空仓库页面，点 **uploading an existing file**（上传已有文件）。
+3. 把 `zeekr-checkin` 文件夹里的**全部内容**（包括隐藏的 `.github` 文件夹）拖进上传框，等进度走完后点绿色 **Commit changes**。
+   - 如果拖拽时 `.github` 没带上，最简单：点 **Add file → Create new file**，文件名填 `.github/workflows/checkin.yml`，把本目录同名文件的内容整段粘进去，提交即可。
+4. 确认仓库根目录能看到 `run.py`、`login.py`、`docs/`、`.github/`、`zeekr/`。
+
+### 第 3 步：填 Secrets（2 个，必填 1 个）
+
+进入仓库：**Settings → Secrets and variables → Actions → New repository secret**
+
+| Name | Value | 说明 |
+|---|---|---|
+| `ZEEKR_TOKEN` | 第 1 步复制的那一整行 `Bearer eyJ...` | 必填，单账号 |
+| `ZEEKR_TOKENS` | 多个 Token，一行一个 | 可选，多账号才填（填了它就优先于 `ZEEKR_TOKEN`） |
+| `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，微信收通知用，见第 6 步 |
+
+### 第 4 步：开启面板（GitHub Pages）
+
+仓库 **Settings → Pages**：
+- Source 选 **Deploy from a branch**
+- Branch 选 **main**，目录选 **/docs**，点 Save
+
+等约 1 分钟，面板地址是：
+`https://<你的GitHub用户名>.github.io/zeekr-checkin/`
+
+### 第 5 步：手动跑一次验证
+
+仓库 **Actions → 极氪自动签到 → Run workflow**
+- mode 保持 `all`，点绿色 **Run workflow**
+- 等约 1~3 分钟跑完，刷新面板地址，应能看到账号卡片和今天的签到记录
+- 同时 Actions 日志最后会打印 `执行完毕：1/1 成功`
+
+跑通后不用再管，每天 3 次定时自动执行（GitHub 定时任务有 5~30 分钟正常延迟）。
+
+### 第 6 步（可选）：微信通知
+
+1. 打开 https://wxpusher.zjiecode.com 用微信扫码登录
+2. 按页面「极简推送」提示关注公众号，复制你的 **SPT**（形如 `SPT_xxxxx`）
+3. 回到第 3 步，新增 Secret：`WXPUSHER_SPT` = 这个 SPT
+
+之后每次执行完会推一条微信：「极氪签到 · 早间场 · 1/1 成功 · 已签到 连签153天 · 碎片+3 能量+2811g」；
+Token 剩余不足 7 天时会带 ⚠️ 提醒。
+
+---
+
+## 三、面板能看到什么
+
+| 页 | 内容 |
+|---|---|
+| **我的账号** | 今日已签到状态、今日获得（能量/碎片/极值）、本月碎片/能量/极值/签到天数、账户资产（总能量 g / 当前极值 KR，来自「可领取奖励」接口余额）、已绑定账号与 Token 剩余天数 |
+| **签到记录** | 月历视图：日期格上用彩色圆点标注 已签到/未成功/已阅读/已点赞/有收益，右上角 ×n 是当天执行次数；点某天看每条执行详情（含模式、场次、奖励） |
+| **趋势** | 累计签到天数/碎片/能量/极值，近 14 天能量与碎片柱状图 |
+
+右上角「☾ 夜间」可切深色主题。
+
+数据说明：面板只展示引擎实际拿到的数据。「本月碎片/能量」「今日获得」「连签天数」由每次执行结果累计，
+「总能量」「当前极值」取接口返回的余额快照；拿不到的字段显示 `—`，不会编造。
+
+---
+
+## 四、公开 / 私有怎么选
+
+- **Public（推荐，免费）**：Pages 面板可直接用。仓库里公开的只有：代码、脱敏昵称（`W****e`）、签到统计数字；
+  Token 在 Secrets 里不公开。签到记录本身包含每天领取了多少能量/碎片，介意的话选私有。
+- **Private**：数据完全私密，Actions 照常跑（免费额度 2000 分钟/月足够）。
+  但 GitHub 免费账号的 Pages 不支持私有仓库，面板需换方式看：
+  把仓库下载/克隆到本机，用任意静态服务器打开 `docs/index.html`（例如本机运行 `python -m http.server` 后访问），
+  或另挂到 Cloudflare Pages / Vercel 等免费静态托管。
+
+---
+
+## 五、日常维护与排错
+
+| 现象 | 处理 |
+|---|---|
+| 微信收到「Token 已失效 / 认证失败」 | 重跑 `login.bat` 拿新 Token → 仓库 Settings → Secrets → 更新 `ZEEKR_TOKEN` |
+| Token 剩余 <7 天 | 同上，提前换 |
+| Actions 里「保存签到数据」步骤 push 失败 | Settings → Actions → General → Workflow permissions 选 **Read and write permissions** 保存后重跑 |
+| 面板打开是「还没有签到数据」 | 先按第 5 步手动跑一次；确认 Actions 里「保存签到数据」步骤成功；确认 Pages 分支是 main /docs |
+| 某天没执行 | GitHub 免费定时任务偶尔延迟或丢一次属正常，晚间场 21:05 已做兜底；可在 Actions 页面手动 Run workflow |
+| 极氪改了接口导致全部失败 | 关注上游开源项目更新（见 NOTICE.md），同步更新 `zeekr/` 下对应模块 |
+
+---
+
+## 六、目录结构
+
+```
+zeekr-checkin/
+├─ .github/workflows/checkin.yml   定时签到工作流（3 条 cron + 手动触发）
+├─ run.py                          引擎入口（多账号 / 写数据 / 通知）
+├─ login.py, login.bat             本机短信登录换 Token
+├─ zeekr/                          签到核心（移植自 yixunwl/zeekr-checkin-panel，MIT）
+│   ├─ core.py crypto.py auth.py net.py rsa.py
+│   ├─ store.py                    数据层（summary.json + records/YYYY-MM.json）
+│   └─ notify.py                   WxPusher 推送
+├─ docs/                           GitHub Pages 静态面板
+│   ├─ index.html style.css app.js
+│   └─ data/                       引擎自动写入（summary.json、records/）
+├─ tests/test_offline.py           离线自测（不联网）：python tests/test_offline.py
+└─ NOTICE.md LICENSE               开源来源与声明
+```

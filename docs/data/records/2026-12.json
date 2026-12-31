@@ -1,0 +1,89 @@
+{
+ "month": "2026-12",
+ "days": {
+  "2026-12-31": [
+   {
+    "ts": 1798687473,
+    "day": "2026-12-31",
+    "t": "11:24",
+    "acct": "90178fd169",
+    "name": "十****）",
+    "platform": "MINI",
+    "mode": "all",
+    "tag": "本地实测",
+    "ok": true,
+    "title": "✅ 极氪签到完成",
+    "error": "",
+    "sign": {
+     "ok": true,
+     "already": true,
+     "streak": "连续签到7天(5/7)",
+     "streak_days": 7
+    },
+    "steps": 15523,
+    "debris": 3,
+    "walk": 1483,
+    "integral": 0,
+    "lottery": 0,
+    "tasks": [
+     {
+      "name": "减碳2000g",
+      "done": false,
+      "progress": "0/1"
+     },
+     {
+      "name": "步行3000步",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "阅读文章",
+      "done": true,
+      "progress": "1/1"
+     },
+     {
+      "name": "每周点赞帖子",
+      "done": true,
+      "progress": "1/1"
+     }
+    ],
+    "conclusion": "全部完成",
+    "assets": {
+     "energy_total": 2100104,
+     "integral_total": 0
+    },
+    "token_exp": "2027-12-31",
+    "token_days_left": 364,
+    "duration": 13.7
+   },
+   {
+    "ts": 1798687485,
+    "day": "2026-12-31",
+    "t": "11:24",
+    "acct": "90178fd169",
+    "name": "十****）",
+    "platform": "MINI",
+    "mode": "claim",
+    "tag": "本地补领",
+    "ok": true,
+    "title": "✅ 极氪签到完成",
+    "error": "",
+    "sign": null,
+    "steps": 0,
+    "debris": 0,
+    "walk": 0,
+    "integral": 0,
+    "lottery": 0,
+    "tasks": [],
+    "conclusion": "全部完成",
+    "assets": {
+     "energy_total": 2101587,
+     "integral_total": 0
+    },
+    "token_exp": "2027-12-31",
+    "token_days_left": 364,
+    "duration": 3.3
+   }
+  ]
+ }
+}
