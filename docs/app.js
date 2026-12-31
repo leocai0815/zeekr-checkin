@@ -8,6 +8,7 @@
     month: "",
     monthDoc: null,
     monthLoading: false,
+    longhu: null,
     selectedDay: "",
     error: ""
   };
@@ -66,6 +67,15 @@
     }).catch(function () { return null; });
   }
 
+  function loadLonghu() {
+    var inl = inlineData();
+    if (inl) return Promise.resolve(inl.longhu || null);
+    return fetch("data/longhu.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) return null;
+      return r.json();
+    }).catch(function () { return null; });
+  }
+
   /* ---------- 通用渲染 ---------- */
   function render() {
     document.querySelectorAll(".tab").forEach(function (t) {
@@ -83,6 +93,7 @@
     }
     if (state.tab === "account") renderAccount();
     else if (state.tab === "records") renderRecords();
+    else if (state.tab === "longhu") renderLonghu();
     else renderTrend();
   }
 
@@ -406,6 +417,86 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">' + bars + '</svg>';
   }
 
+  /* ---------- 龙湖天街 ---------- */
+  var LH_TEXT = { ok: "已签到", already: "今日已签", risk: "风控拦截", fail: "失败", skipped: "未执行", todo: "需手动" };
+
+  function lhPill(st, label) {
+    var cls = (st === "ok" || st === "already") ? "ok" : (st === "fail" ? "bad" : "warn");
+    return '<span class="pill ' + cls + '">' + esc(label) + ' ' + esc(LH_TEXT[st] || "未执行") + '</span>';
+  }
+
+  function renderLonghu() {
+    var d = state.longhu;
+    var pageTitle = '<div class="page-title">龙湖天街</div>';
+    if (!d || !d.accounts || !d.accounts.length) {
+      $("#view").innerHTML = pageTitle +
+        '<div class="card onboard"><div class="big">🏬</div><h3>还没有龙湖签到数据</h3>' +
+        '<p>在 GitHub 仓库 Secrets 里配置 LONGFOR_TOKEN 与 LONGFOR_DX_TOKEN 后，</p><p>手动触发一次工作流即可出现龙湖面板。</p></div>';
+      return;
+    }
+    var a = d.accounts[0];
+    var t = a.today || {};
+    var mini = t.mini || {};
+    var app = t.app || {};
+    var doneMini = (mini.status === "ok" || mini.status === "already");
+    var doneApp = (app.status === "ok" || app.status === "already");
+    var n = (doneMini ? 1 : 0) + (doneApp ? 1 : 0);
+    var allDone = n === 2;
+    var statusCls = allDone ? "ok" : (n > 0 ? "warn" : "bad");
+    var statusTxt = allDone ? "双端已签到" : (n > 0 ? "部分已签到" : "今日未签到");
+    var statusIcon = allDone ? "✓" : (n > 0 ? "◐" : "✗");
+    var isToday = t.day && t.day === d.day;
+    var tokenWarn = a.token_days_left != null && a.token_days_left < 7;
+    var note = "";
+    if (a.error) note += '<div class="card" style="border-color:rgba(239,68,68,.35)"><div class="hero-sub" style="margin-top:0">异常提示</div><div style="font-size:13px;color:#ef4444;word-break:break-all">' + esc(a.error) + '</div></div>';
+
+    var html = pageTitle +
+      '<p class="page-sub">小程序「日日签 日日赚」+ App「APP签到 奖励翻倍」· 更新于 ' + esc(d.updated_at || "—") + '</p>' +
+      note +
+      '<div class="card hero">' +
+        '<div class="hero-top">' +
+          '<div class="hero-status ' + statusCls + '"><span class="dot-check ' + statusCls + '">' + statusIcon + '</span>' + (isToday ? statusTxt : "今日未执行") + '</div>' +
+          '<div class="hero-count"><b>' + n + ' / 2</b><span>入口已签到</span></div>' +
+        '</div>' +
+        '<div class="hero-sub">今日入口</div>' +
+        '<div class="chips">' +
+          '<span class="chip ' + (doneMini ? "eng" : "val") + '">小程序 <b>' + esc(LH_TEXT[mini.status] || "未执行") + (mini.status === "ok" && mini.reward ? " +" + mini.reward : "") + '</b></span>' +
+          '<span class="chip ' + (doneApp ? "eng" : "val") + '">App <b>' + esc(LH_TEXT[app.status] || "未执行") + (app.status === "ok" && app.reward ? " +" + app.reward : "") + '</b></span>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="section-title"><span>账户资产</span><span class="r">来自龙湖会员资料接口</span></div>' +
+      '<div class="grid2">' +
+        statCard("珑珠余额", a.balance != null ? Math.round(a.balance * 100) / 100 : null, "珑珠", "当前可用珑珠", "val", "●") +
+        statCard("成长值", a.growth_value, a.level_name || "", "会员等级成长值", "pur", "▲") +
+      '</div>' +
+
+      '<div class="section-title"><span>登录状态</span><span class="r">' + (a.token_days_left != null ? "剩余 " + a.token_days_left + " 天" : "状态未知") + '</span></div>' +
+      '<div class="acc-list"><div class="acc">' +
+        '<div class="avatar">龙</div>' +
+        '<div class="meta"><div class="nm">' + esc(a.name || "龙湖会员") + '</div>' +
+        '<div class="sub">' + (a.token_exp ? "有效期至 " + esc(a.token_exp) + " · 每次运行自动续期" : "未记录有效期") + '</div></div>' +
+        '<span class="pill ' + (tokenWarn ? "warn" : "ok") + '">' + (tokenWarn ? "即将过期" : "有效") + '</span>' +
+      '</div></div>' +
+
+      '<div class="section-title"><span>最近记录</span><span class="r">小程序 / App</span></div>';
+
+    var hist = (a.history || []).slice().reverse().slice(0, 14);
+    if (!hist.length) {
+      html += '<div class="emptybox">暂无历史记录</div>';
+    } else {
+      html += '<div class="acc-list">' + hist.map(function (h) {
+        var sub = h.reward ? "成长值 +" + h.reward : "无新增成长值";
+        return '<div class="acc">' +
+          '<div class="avatar">' + esc(String(h.day || "").slice(8) || "·") + '</div>' +
+          '<div class="meta"><div class="nm">' + esc(String(h.day || "").slice(5)) + '</div><div class="sub">' + esc(sub) + '</div></div>' +
+          '<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + lhPill(h.mini, "小程序") + lhPill(h.app, "App") + '</span>' +
+        '</div>';
+      }).join("") + '</div>';
+    }
+    $("#view").innerHTML = html;
+  }
+
   /* ---------- 启动 ---------- */
   function bindTabs() {
     document.querySelectorAll(".tab").forEach(function (t) {
@@ -427,16 +518,17 @@
 
   function boot() {
     var h = String(location.hash || "").replace("#", "");
-    if (h === "account" || h === "records" || h === "trend") state.tab = h;
+    if (h === "account" || h === "records" || h === "trend" || h === "longhu") state.tab = h;
     initTheme();
     bindTabs();
+    var pLh = loadLonghu().then(function (lh) { state.longhu = lh; });
     loadSummary().then(function (sum) {
       state.summary = sum;
       state.month = ymOf(sum.run_day) || todayYm();
       state.monthDoc = null;
       state.monthLoading = true;
-      return loadMonth(state.month).then(function (doc) {
-        state.monthDoc = doc;
+      return Promise.all([loadMonth(state.month), pLh]).then(function (arr) {
+        state.monthDoc = arr[0];
         state.monthLoading = false;
         render();
         if (state.tab === "records") renderRecords();

@@ -21,6 +21,17 @@
    https://github.com/zfnu/zeekr-daily-checkin
    参考其 GitHub Actions 免服务器运行思路与随机时段防特征策略。
 
+4. **JunedQQ/longhu-checkin**（MIT License，原 ken861222/longhu-checkin）
+   https://github.com/JunedQQ/longhu-checkin
+   本项目的 `longhu/client.py`、`longhu/auth.py`、`longhu/login.py`、`longhu/run.py`
+   移植/改写自该项目的 `app/longhu.py`、`app/login.py`、`app/main.py`、`app/runner.py`（龙湖天街签到协议、
+   签名算法、token 滑动续期、App 端短信登录链路）；`longhu/dxrisk.py` 为其顶象设备指纹签发实现原样引入（纯标准库）。
+   改写部分：去掉 requests/FastAPI/SQLite 依赖，改为标准库实现，并接入本项目的 JSON 数据层与日报。
+
+5. **CheerfulChen/longfor-sign**（MIT License）
+   https://github.com/CheerfulChen/longfor-sign
+   参考其 GitHub Actions 模式的凭据说明与签到日历复核思路（`core/client.py`）。
+
 ## 本项目新增部分
 
 - `run.py`：GitHub Actions 引擎入口（多账号、数据落库、WxPusher 通知）
@@ -32,7 +43,7 @@
 
 ## 数据与隐私
 
-- Token 只保存在 GitHub Secrets（加密存储）或本地 `token.txt`（已 gitignore），不会写入仓库数据文件。
+- Token 只保存在 GitHub Secrets（加密存储）或本地 `token.txt` / `.longhu_login.json`（已 gitignore），不会写入仓库数据文件。
 - 面板展示的昵称已脱敏（如 `W****ce`），账号 ID 使用哈希短码，不包含真实 accountId。
 - `docs/data/` 下的签到统计会随仓库可见性公开：**建议仓库设为 Private**（注意：GitHub Free 套餐的
   Pages 功能仅对 Public 仓库开放，私有仓库面板需改用其他静态托管或本机查看，详见 README「仓库公开/私有怎么选」）。

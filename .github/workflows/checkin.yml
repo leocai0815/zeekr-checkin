@@ -38,6 +38,15 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: 龙湖天街签到
+        env:
+          LONGFOR_TOKEN: ${{ secrets.LONGFOR_TOKEN }}
+          LONGFOR_DX_TOKEN: ${{ secrets.LONGFOR_DX_TOKEN }}
+          LONGFOR_NAME: ${{ secrets.LONGFOR_NAME }}
+          LONGFOR_APP_MODE: ${{ secrets.LONGFOR_APP_MODE }}
+          LONGFOR_CAPTCHA: ${{ secrets.LONGFOR_CAPTCHA }}
+        run: python longhu/run.py
+
       - name: 执行签到
         env:
           ZEEKR_TOKEN: ${{ secrets.ZEEKR_TOKEN }}

@@ -111,13 +111,13 @@ def run_one(token, mode, tag=""):
     return rec
 
 
-def build_daily_text(summary, today_records, day):
-    """把当天所有场次的结果整合成一条日报（每天只推这一条）。"""
+def build_daily_text(summary, today_records, day, longhu_lines=None):
+    """把当天所有场次的结果整合成一条日报（每天只推这一条），含龙湖签到结果。"""
     accs = summary.get("accounts") or []
     signed_n = sum(1 for a in accs if a.get("signed_today"))
     short_day = day[5:] if len(day) >= 10 else day
-    head = "极氪签到日报 %s 已签到%d/%d" % (short_day, signed_n, len(accs))
-    lines = ["极氪签到日报 · %s" % day, ""]
+    head = "签到日报 %s 极氪已签%d/%d" % (short_day, signed_n, len(accs))
+    lines = ["极氪签到 · %s" % day, ""]
     for a in accs:
         if a.get("signed_today"):
             line = "✅ %s 已签到" % (a.get("name") or "极氪车友")
@@ -141,6 +141,10 @@ def build_daily_text(summary, today_records, day):
         dl = a.get("token_days_left")
         if dl is not None and dl < 7:
             lines.append("   ⚠️ Token 剩余 %s 天，请尽快更新" % dl)
+
+    if longhu_lines:
+        lines.extend(longhu_lines)
+
 
     errs = [r for r in today_records if not r.get("ok") and r.get("error")]
     if errs:
@@ -229,7 +233,13 @@ def main():
         all_recs = store.load_all_records(args.data_dir)
         day = summary.get("run_day") or store.day_of(int(time.time()))
         today_records = [r for r in all_recs if r.get("day") == day]
-        head, text = build_daily_text(summary, today_records, day)
+        try:
+            from longhu import run as longhu_run
+            longhu_lines = longhu_run.digest_lines(args.data_dir, day)
+        except Exception as exc:  # noqa: BLE001
+            longhu_lines = []
+            print("龙湖摘要读取失败：%s" % exc)
+        head, text = build_daily_text(summary, today_records, day, longhu_lines)
         channel = "Server酱" if sckey else "WxPusher"
         err = notify.send(head, text, sendkey=sckey, spt=spt)
         print("\n%s 日报推送：%s" % (channel, "成功" if not err else err))

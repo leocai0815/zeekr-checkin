@@ -1,0 +1,47 @@
+{
+ "updated_at": "2026-12-31 13:01",
+ "day": "2026-12-31",
+ "accounts": [
+  {
+   "id": "0e44cba9dc",
+   "history": [
+    {
+     "day": "2026-12-31",
+     "mini": "already",
+     "app": "ok",
+     "mini_msg": "今日已签到",
+     "app_msg": "签到成功，获得 5 成长值",
+     "reward": 5,
+     "growth_value": 5289,
+     "balance": 39.0,
+     "updated_at": "2026-12-31 13:01"
+    }
+   ],
+   "name": "龙湖会员 180****2669",
+   "growth_value": 5289,
+   "level_name": "V4",
+   "balance": 39.0,
+   "expiring_lz": 0.0,
+   "phone": "180****2669",
+   "token_exp": "2027-01-30",
+   "token_days_left": 30,
+   "token_note": "",
+   "error": "",
+   "updated_at": "2026-12-31 13:01",
+   "today": {
+    "day": "2026-12-31",
+    "mini": {
+     "status": "already",
+     "message": "今日已签到",
+     "reward": 0
+    },
+    "app": {
+     "status": "ok",
+     "message": "签到成功，获得 5 成长值",
+     "reward": 5
+    },
+    "reward": 5
+   }
+  }
+ ]
+}

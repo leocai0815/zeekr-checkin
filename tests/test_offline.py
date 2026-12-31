@@ -129,5 +129,90 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(s["history"]), 14)
 
 
+class LonghuTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="longhu-data-")
+
+    def tearDown(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_sign_headers_stable(self):
+        from longhu import auth, client
+
+        h = client.sign_headers({})
+        self.assertEqual(h["X-Client-Type"], "microApp")
+        self.assertEqual(len(h["X-LONGZHU-Sign"]), 32)
+        h2 = client.sign_headers({"b": "2", "a": "1", "c": None}, ts="1700000000000")
+        self.assertEqual(len(h2["X-LONGZHU-Sign"]), 32)
+        self.assertEqual(auth._normalize({"b": "2", "a": "1", "c": None}), "a=1|b=2")
+        ah = auth.sign_headers({"buCode": "L00602"}, ts="1")
+        self.assertEqual(ah["X-Client-Type"], "app")
+
+    def test_checkin_flow(self):
+        from longhu import client
+
+        orig_req, orig_state = client._request, client.sign_state
+        try:
+            client.sign_state = lambda account, activity_no=client.ACTIVITY_NO: False
+            client._request = lambda method, url, headers, body=None, timeout=20: {
+                "code": "0000", "data": {"is_popup": 1, "reward_info": [{"reward_num": 5}]}}
+            st, msg, reward = client.checkin({"token": "t", "dx_token": "d"})
+            self.assertEqual((st, reward), ("ok", 5))
+
+            client._request = lambda *a, **k: {"code": "8040012", "message": "网络故障"}
+            st, msg, _ = client.checkin({"token": "t", "dx_token": "d"})
+            self.assertEqual(st, "risk")
+
+            client._request = lambda *a, **k: {"code": "0000", "data": {"is_popup": 0}}
+            st, msg, _ = client.checkin({"token": "t", "dx_token": "d"})
+            self.assertEqual(st, "fail")
+
+            client.sign_state = lambda account, activity_no=client.ACTIVITY_NO: True
+            st, msg, _ = client.checkin({"token": "t", "dx_token": "d"})
+            self.assertEqual(st, "already")
+        finally:
+            client._request, client.sign_state = orig_req, orig_state
+
+    def test_update_doc_and_digest(self):
+        from longhu import run as lr
+
+        res = {
+            "id": "abc1234567", "name": "龙湖会员 138****0000", "refreshed": True,
+            "token": "x", "token_note": "",
+            "entrances": {"mini": {"status": "ok", "message": "签到成功", "reward": 5},
+                          "app": {"status": "risk", "message": "需滑块", "reward": 0}},
+            "reward": 5, "profile": {"growth_value": 1200, "level_name": "V2", "balance": 88.5,
+                                     "expiring_lz": 0, "phone": "138****0000"},
+            "error": "",
+        }
+        doc = lr.load_doc(self.dir)
+        doc = lr.update_doc(doc, res, "2026-12-31")
+        lr.save_doc(self.dir, doc)
+        # 同日再次运行：已签成功的结果不能被后来的 already 覆盖
+        res2 = json.loads(json.dumps(res))
+        res2["entrances"]["mini"] = {"status": "already", "message": "今日已签到", "reward": 0}
+        res2["reward"] = 0
+        doc = lr.update_doc(doc, res2, "2026-12-31")
+        lr.save_doc(self.dir, doc)
+        d = lr.load_doc(self.dir)
+        self.assertEqual(len(d["accounts"]), 1)
+        a = d["accounts"][0]
+        self.assertEqual(a["history"][0]["mini"], "ok")
+        self.assertEqual(a["history"][0]["reward"], 5)
+        self.assertEqual(a["balance"], 88.5)
+        lines = lr.digest_lines(self.dir, "2026-12-31")
+        text = "\n".join(lines)
+        self.assertIn("龙湖天街", text)
+        self.assertIn("小程序", text)
+        self.assertIn("风控拦截", text)
+        self.assertIn("珑珠 88.5", text)
+        # 没有数据时不产出摘要
+        empty = tempfile.mkdtemp(prefix="longhu-empty-")
+        try:
+            self.assertEqual(lr.digest_lines(empty, "2026-12-31"), [])
+        finally:
+            shutil.rmtree(empty, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

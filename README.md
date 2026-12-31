@@ -1,7 +1,8 @@
-# 极氪自动签到 · GitHub Actions 免服务器 + Web 面板
+# 极氪 + 龙湖天街 自动签到 · GitHub Actions 免服务器 + Web 面板
 
 每天北京时间早上自动完成极氪 App 签到、步数上报、阅读文章、每周点赞、领取奖励（碎片 / 能量球 / 极值），
-结果写进仓库里的 JSON，GitHub Pages 上的 Web 面板直接展示（我的账号 / 签到记录日历 / 趋势）。
+以及龙湖天街（珑珠会员）小程序 + App 双入口签到、token 自动续期、成长值/珑珠查询；
+结果写进仓库里的 JSON，GitHub Pages 上的 Web 面板直接展示（我的极氪账号 / 签到记录日历 / 趋势 / 龙湖）。
 
 > 非官方工具，仅限本人账号自用；接口随时可能变动，详见 NOTICE.md。
 
@@ -14,13 +15,14 @@ GitHub Actions（每天 3 次定时，白嫖免费额度）
    ├─ 北京 08:10 早间场：全流程（随机等 0~12 分钟再执行）
    ├─ 北京 21:05 晚间场：全流程兜底（早上失败/没跑时自动补上）
    └─ 北京 21:35 补领：把延迟 1~3 分钟入账的奖励再领一轮（最后一场结束后推送当天唯一一条微信日报）
+        │  每个场次先跑「龙湖天街签到」，再跑「极氪签到」
         │  跑完把结果写进 docs/data/*.json 并自动 commit
         ▼
 GitHub Pages（静态面板，手机/电脑浏览器打开）
-  我的账号 ｜ 签到记录（月历） ｜ 趋势
+  我的极氪账号 ｜ 签到记录（月历） ｜ 趋势 ｜ 龙湖
 ```
 
-凭据（极氪 Token、Server酱 SendKey）只放在仓库的 **Secrets**（加密）里，不会进代码，也不会进数据文件。
+凭据（极氪 Token、龙湖 Token、Server酱 SendKey）只放在仓库的 **Secrets**（加密）里，不会进代码，也不会进数据文件。
 
 ---
 
@@ -54,6 +56,10 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 |---|---|---|
 | `ZEEKR_TOKEN` | 第 1 步复制的那一整行 `Bearer eyJ...` | 必填，单账号 |
 | `ZEEKR_TOKENS` | 多个 Token，一行一个 | 可选，多账号才填（填了它就优先于 `ZEEKR_TOKEN`） |
+| `LONGFOR_TOKEN` | 龙湖会员 token（32 位，由 `longhu/login.py` 登录得到） | 可选，不填则跳过龙湖签到，见下方「龙湖天街签到」|
+| `LONGFOR_DX_TOKEN` | 该龙湖账号自己的顶象设备指纹（40 位） | 与 `LONGFOR_TOKEN` 成对填写 |
+| `LONGFOR_APP_MODE` | `auto`（默认，双端都签）/ `manual`（只查 App 入口）/ `off` | 可选 |
+| `LONGFOR_CAPTCHA` | 一次性滑块凭证 `<token>:<指纹>` | 可选，仅首次签到被风控拦时临时填一次 |
 | `SERVERCHAN_SENDKEY` | Server酱 Turbo 的 SendKey（形如 `SCT...`） | 可选，微信收通知用，见第 6 步 |
 | `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，备选通道（需装 WxPusher App 才收得到），二者只配一个 |
 
@@ -109,11 +115,35 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 | **我的账号** | 今日已签到状态、今日获得（能量/碎片/极值）、本月碎片/能量/极值/签到天数、账户资产（总能量 g / 当前极值 KR，来自「可领取奖励」接口余额）、已绑定账号与 Token 剩余天数 |
 | **签到记录** | 月历视图：日期格上用彩色圆点标注 已签到/未成功/已阅读/已点赞/有收益，右上角 ×n 是当天执行次数；点某天看每条执行详情（含模式、场次、奖励） |
 | **趋势** | 累计签到天数/碎片/能量/极值，近 14 天能量与碎片柱状图 |
+| **龙湖** | 龙湖天街今日双入口状态（小程序「日日签 日日赚」/ App「APP签到 奖励翻倍」，各 2/2 计数）、珑珠余额、成长值与会员等级、token 有效期、最近 14 天记录 |
 
 右上角「☾ 夜间」可切深色主题。
 
 数据说明：面板只展示引擎实际拿到的数据。「本月碎片/能量」「今日获得」「连签天数」由每次执行结果累计，
 「总能量」「当前极值」取接口返回的余额快照；拿不到的字段显示 `—`，不会编造。
+
+### 龙湖天街签到（已内置，可选开启）
+
+参考开源项目 `JunedQQ/longhu-checkin`（原 `ken861222/longhu-checkin`）与 `CheerfulChen/longfor-sign` 实现，代码在 `longhu/`，纯标准库。
+
+**原理**：龙湖会员有两个签到活动——小程序「日日签 日日赚」（`…0000`）和 App「APP签到 奖励翻倍」（`…7000`），
+两者共用同一个登录态（token + channel `C2` + buCode `C20400`），只是活动号不同，同一天可各签一次、成长值叠加。
+每次运行先用 `token2key + key2token` 把 token 有效期滚动续到 30 天，所以只要每天跑就不会过期（连续停机超过 30 天才需要重新登录）。
+
+**一次性登录（本机运行，换取 token 与设备指纹）**：
+
+```
+python longhu/login.py prepare 180xxxxxxxx     # 1. 按手机号签一份独立设备指纹（一账号一份，不能共用）
+python longhu/login.py send                    # 2. 发短信验证码；若返回 909001 需带滑块凭证重发
+python longhu/login.py verify 123456           # 3. 换 token，并打印资料校验
+```
+
+登录成功后会打印 `token` 和 `fingerprint`，分别填入仓库 Secrets：`LONGFOR_TOKEN`、`LONGFOR_DX_TOKEN`。
+
+**关于风控（顶象滑块）**：新的「(账号, 指纹)」组合首次签到可能返回 `8040012 / 8040016`（提示"网络故障"），
+实际是一次性人机验证，不是每日例行；用同一份指纹过一次滑块后，之后长期纯自动签到即可（不要反复换指纹试探）。
+
+**日报**：每晚 21:35 那条 Server酱 日报会多出一段龙湖摘要（双端状态、珑珠、成长值）。
 
 ---
 
@@ -148,13 +178,18 @@ zeekr-checkin/
 ├─ .github/workflows/checkin.yml   定时签到工作流（3 条 cron + 手动触发）
 ├─ run.py                          引擎入口（多账号 / 写数据 / 通知）
 ├─ login.py, login.bat             本机短信登录换 Token
-├─ zeekr/                          签到核心（移植自 yixunwl/zeekr-checkin-panel，MIT）
+├─ zeekr/                          极氪签到核心（移植自 yixunwl/zeekr-checkin-panel，MIT）
 │   ├─ core.py crypto.py auth.py net.py rsa.py
 │   ├─ store.py                    数据层（summary.json + records/YYYY-MM.json）
 │   └─ notify.py                   推送（Server酱 首选 / WxPusher 备选）
+├─ longhu/                         龙湖天街签到（移植自 JunedQQ/longhu-checkin，MIT）
+│   ├─ client.py                   签到/续期/资料查询
+│   ├─ auth.py login.py            短信登录与设备指纹签发工具（本机一次性运行）
+│   ├─ dxrisk.py                   顶象设备指纹签发（纯标准库）
+│   └─ run.py                      龙湖引擎入口（写 docs/data/longhu.json）
 ├─ docs/                           GitHub Pages 静态面板
 │   ├─ index.html style.css app.js
-│   └─ data/                       引擎自动写入（summary.json、records/）
+│   └─ data/                       引擎自动写入（summary.json、records/、longhu.json）
 ├─ tests/test_offline.py           离线自测（不联网）：python tests/test_offline.py
 └─ NOTICE.md LICENSE               开源来源与声明
 ```
