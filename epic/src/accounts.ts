@@ -95,14 +95,26 @@ export const maskSelector = (selector: string): string => {
 };
 
 /**
+ * Mask an Epic display name so logs never reveal the full name
+ * (it can equal the account's email local part).
+ *
+ * @param name - Epic display name.
+ * @returns The first character followed by `***`, or an empty string.
+ */
+const maskDisplayName = (name?: string): string => {
+  const trimmed = (name || '').trim();
+  return trimmed ? `${trimmed.slice(0, 1)}***` : '';
+};
+
+/**
  * Build a masked account label from the display name or email plus account id.
  *
  * @param accountId - Full Epic account id.
  * @param session - Stored account session.
- * @returns A masked label, for example `Player (***d4e5f6)`.
+ * @returns A masked label, for example `P*** (***d4e5f6)`.
  */
 export const accountLabel = (accountId: string, session: AccountSession): string => {
-  return `${session.displayName || maskEmail(session.email) || 'account'} (${maskAccountId(accountId)})`;
+  return `${maskDisplayName(session.displayName) || maskEmail(session.email) || 'account'} (${maskAccountId(accountId)})`;
 };
 
 /**
