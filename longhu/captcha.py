@@ -7,7 +7,8 @@
     指纹必须与签到请求用的是同一份 dx_token（即 LONGFOR_DX_TOKEN）。
     求解器跑真实 SDK，用 Node + playwright-core + Chrome/Chromium，无头模式跑 auto。
 
-注意限额：同一张图最多试 2 次，第 3 次服务端会判高风险，所以每次只解一次、重试一次。
+注意限额：同一张图最多试 2 次，第 3 次服务端会判高风险；本函数每调用一次都是从
+新题开始（新的 /api/a 会话），所以 run.py 里的多轮重试是换新图，不会撞同图限额。
 """
 
 import json

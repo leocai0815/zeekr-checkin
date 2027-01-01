@@ -45,6 +45,14 @@ STATUS_TEXT = {
 _RANK = {"ok": 5, "already": 4, "todo": 3, "risk": 2, "fail": 1, "skipped": 0}
 
 
+def _captcha_attempts():
+    """风控时最多重试几轮滑块（每轮都是一张新题）。默认 3，可用 LONGFOR_CAPTCHA_ATTEMPTS 调。"""
+    try:
+        return max(1, min(5, int(os.environ.get("LONGFOR_CAPTCHA_ATTEMPTS") or 3)))
+    except ValueError:
+        return 3
+
+
 def now_cst():
     return datetime.now(CST)
 
@@ -188,13 +196,22 @@ def run_account(account, app_mode="auto", captcha="", tag=""):
         if st == "risk" and pending_captcha:
             print("  %s：命中风控，使用提供的滑块凭证重试一次..." % label.strip())
             st, msg, reward = client.checkin(account, item["activity_no"], "", captcha_token=pending_captcha)
-        if st == "risk" and not pending_captcha:
-            solved, why = _auto_captcha(account)
-            if solved:
-                print("  %s：命中风控，自动过一次滑块后重试一次..." % label.strip())
+        elif st == "risk":
+            # 单张图识别可能失准（服务端回 POSITION_MISMATCH），而每轮都是一道新题，
+            # 所以失败就换一张图再来，最多 _captcha_attempts() 轮；通过后若仍被判风险也继续下一轮。
+            total = _captcha_attempts()
+            for attempt in range(1, total + 1):
+                solved, why = _auto_captcha(account)
+                if not solved:
+                    if why == "off":
+                        break
+                    print("  %s：命中风控，第 %d/%d 轮自动过滑块未通过 — %s"
+                          % (label.strip(), attempt, total, why))
+                    continue
+                print("  %s：命中风控，自动过滑块后重试（第 %d/%d 轮）..." % (label.strip(), attempt, total))
                 st, msg, reward = client.checkin(account, item["activity_no"], "", captcha_token=solved)
-            elif why and why != "off":
-                print("  %s：滑块未完成 — %s" % (label.strip(), why))
+                if st != "risk":
+                    break
         result["entrances"][key] = {"status": st, "message": msg, "reward": reward}
         result["reward"] += reward
         print("  %s：%s — %s" % (label.strip(), STATUS_TEXT.get(st, st), msg))

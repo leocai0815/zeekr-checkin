@@ -449,5 +449,49 @@ class HnaMilesTest(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class LonghuRetryTest(unittest.TestCase):
+    """风控时滑块失败/重试仍被拦：应换新题继续，最多 3 轮。"""
+
+    def test_risk_retries_until_captcha_passes(self):
+        from unittest import mock
+        from longhu import client, run as lr
+
+        calls = []
+        solved = [("", "POSITION_MISMATCH"), ("stale-token:dev", "ok"), ("fresh-token:dev", "ok")]
+
+        def fake_checkin(account, activity_no=client.ACTIVITY_NO, label="", captcha_token=""):
+            calls.append(captcha_token)
+            if captcha_token == "fresh-token:dev":
+                return "ok", "签到成功", 10
+            return "risk", "网络故障，请稍后再试（code=8040012）", 0
+
+        account = {"token": "t" * 32, "dx_token": "dev", "name": ""}
+        with mock.patch.object(lr.client, "ACTIVITIES", (client.ACTIVITIES[1],)), \
+                mock.patch.object(lr.client, "refresh_token", return_value=(True, account["token"])), \
+                mock.patch.object(lr.client, "checkin", side_effect=fake_checkin), \
+                mock.patch.object(lr.client, "fetch_profile", return_value={}), \
+                mock.patch.object(lr, "_auto_captcha", side_effect=solved):
+            res = lr.run_account(account)
+
+        self.assertEqual(res["entrances"]["app"]["status"], "ok")
+        self.assertEqual(calls, ["", "stale-token:dev", "fresh-token:dev"])
+
+    def test_risk_gives_up_after_three_rounds(self):
+        from unittest import mock
+        from longhu import client, run as lr
+
+        account = {"token": "t" * 32, "dx_token": "dev", "name": ""}
+        with mock.patch.object(lr.client, "ACTIVITIES", (client.ACTIVITIES[1],)), \
+                mock.patch.object(lr.client, "refresh_token", return_value=(True, account["token"])), \
+                mock.patch.object(lr.client, "checkin", return_value=("risk", "code=8040012", 0)) as ck, \
+                mock.patch.object(lr.client, "fetch_profile", return_value={}), \
+                mock.patch.object(lr, "_auto_captcha", return_value=("", "POSITION_MISMATCH")) as ac:
+            res = lr.run_account(account)
+
+        self.assertEqual(res["entrances"]["app"]["status"], "risk")
+        self.assertEqual(ck.call_count, 1)  # 一次也没拿到滑块 token，只发了一次签到
+        self.assertEqual(ac.call_count, 3)  # 三轮换新题
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
