@@ -62,6 +62,7 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 | `LONGFOR_CAPTCHA` | 一次性滑块凭证 `<token>:<指纹>` | 可选，仅首次签到被风控拦时临时填一次 |
 | `NETEASE_EMAIL` | 接收国泰邮件的网易邮箱地址（如 `yourname@163.com`） | 可选，亚洲万里通里数到期提醒用，见下方「亚洲万里通里数到期提醒」|
 | `NETEASE_AUTH_CODE` | 网易邮箱 IMAP 授权码（不是登录密码） | 与 `NETEASE_EMAIL` 成对填写 |
+| `HNA_SESSION` | 海航金鹏官网登录后的 `SESSION` Cookie 值 | 可选，海航金鹏消费积分月检用，见下方「海航金鹏消费积分月检」|
 | `SERVERCHAN_SENDKEY` | Server酱 Turbo 的 SendKey（形如 `SCT...`） | 可选，微信收通知用，见第 6 步 |
 | `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，备选通道（需装 WxPusher App 才收得到），二者只配一个 |
 
@@ -167,6 +168,30 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 3. Actions →「极氪自动签到」→ Run workflow 手动跑一次，日志里出现「解析成功」和「已写入 docs/data/asia_miles.json」即可；之后每晚日报自动带上。
 
 **收不到邮件怎么办**：脚本默认只扫收件箱最近 400 封；如果国泰邮件被规则移到别的文件夹，把邮件移回收件箱，或在 `check.py` 里调整文件夹名。若某个月没有新的概要邮件，会继续按上次解析到的有效期倒计时并提示数据陈旧。
+
+### 海航金鹏消费积分月检（已内置，可选开启）
+
+代码在 `hna_miles/check.py`（纯 Python 标准库，无第三方依赖）+ `hna_miles/capture.js`（本地抓登录用）。**不保存账号密码**，只用浏览器登录后拿到的一个 `SESSION` Cookie 值，调用官网两个只读接口：账户概况页 + 积分明细查询接口。
+
+**工作方式**
+- 每月 1 日早间场（北京 08:10）随亚洲万里通一起检查一次；手动触发 Run workflow 也会跑。结果写入 `docs/data/hna_miles.json`。
+- 每晚的 Server酱 日报里多一段：
+  - `消费积分 46,*** · 有效期至 2028-05-20（还剩 505 天）（金鹏卡 · 卡号 3996****46）`
+  - `最近变动：2026-11-29（乘机）`
+  - 距积分有效期 ≤90 天标 `⚠️`，≤30 天标 `🚨`，过期标 `🚨 已过期 N 天`
+  - 会话失效时：`⚠️ 登录会话已失效（… 检查），请重新登录海航官网更新 HNA_SESSION`，并保留上次余额
+- **隐私**：公开数据文件只存脱敏卡号与积分（`46,***`），不保存姓名、完整卡号、航班号等行程细节；明细只保留日期与类型。
+
+**开启 / 更新 Cookie**
+1. 本地装好 node 与 playwright-core（可复用 `longhu/tools` 里已装的，或 `npm i playwright-core`），运行：
+   ```bash
+   node hna_miles/capture.js
+   ```
+   在弹出的浏览器窗口里点右上角「会员登录」手动登录金鹏官网（有滑块/验证码也手动过一下）。脚本检测到有效登录后自动把 Cookie 和 `SESSION` 写到 `.hna_local/`（已 gitignore，绝不入库）。
+2. 把 `.hna_local/hna_session.txt` 的内容填进仓库 Secret `HNA_SESSION`。
+3. Actions →「极氪自动签到」→ Run workflow 手动跑一次，日志出现 `已写入 …/docs/data/hna_miles.json` 即成功。
+
+**注意**：`SESSION` 是会话级 Cookie（浏览器关闭即失效，服务端能保留多久不固定，可能几小时也可能更久）。**过期后月检会提示「登录会话已失效」，需要重跑上面第 1 步重新登录、更新 `HNA_SESSION`**。
 
 ### Epic 每周免费游戏（已内置，可选开启）
 
