@@ -38,12 +38,24 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: 判断是否执行月度检查（亚洲万里通 / 海航金鹏，每月 1 日早间场或手动触发）
+      - name: 判断是否执行亚洲万里通月度检查（每月 1 日早间场或手动触发）
         id: asia_gate
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "10 0 * * *" ] && [ "$(TZ=Asia/Shanghai date +%d)" = "01" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 判断是否执行海航金鹏检查（每 5 天一次：锚定 2027-01-01，早间场或手动触发）
+        id: hna_gate
+        run: |
+          # 纪元日（UTC）减去锚点日 2027-01-01（epoch day 20819），每满 5 天跑一次
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "10 0 * * *" ] && [ "$(( ( $(date -u +%s) / 86400 - 20819 ) % 5 ))" = "0" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -57,8 +69,8 @@ jobs:
           NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
         run: python asia_miles/check.py
 
-      - name: 海航金鹏消费积分检测（每月一次，只读接口）
-        if: steps.asia_gate.outputs.run == 'true'
+      - name: 海航金鹏消费积分检测（每 5 天一次，只读接口）
+        if: steps.hna_gate.outputs.run == 'true'
         continue-on-error: true
         env:
           HNA_SESSION: ${{ secrets.HNA_SESSION }}
