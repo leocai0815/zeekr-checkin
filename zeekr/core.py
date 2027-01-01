@@ -610,6 +610,34 @@ class ZeekrCheckin:
             self.vlog("📦 可领取: " + summary)
         return buckets
 
+    def refresh_assets(self):
+        """领取完再读一次余额，覆盖领取前的旧快照；任何失败都保留旧值。
+
+        领取前 get_uncollected() 存的快照是「领之前」的余额，领到极值/能量球后
+        余额已变，日报里的「当前极值」会落后一天，所以领完要再刷新一次。
+        """
+        try:
+            data = self.post(API["uncollected"], {"accountId": self.account_id})
+            if data.get("code") == OK_CODE:
+                d = data.get("data") or {}
+                snap = dict(self.assets_snapshot or {})
+                if d.get("totalVal") is not None:
+                    snap["energy_total"] = d.get("totalVal")
+                self.assets_snapshot = snap
+        except Exception:
+            pass
+        try:
+            # 极值余额仍以 userInfo/home 的 zeekr 字段为准（integralTotalVal 恒为 0）
+            home = self.post(API["userHome"], {})
+            if str(home.get("code")) == OK_CODE:
+                z = (home.get("data") or {}).get("zeekr")
+                if z is not None:
+                    snap = dict(self.assets_snapshot or {})
+                    snap["integral_total"] = z
+                    self.assets_snapshot = snap
+        except Exception:
+            pass
+
     def _debris_name(self, rec):
         snap = ((rec or {}).get("invoice") or {}).get("materialSnapshot") or {}
         name = snap.get("name") or "碎片"
@@ -1028,6 +1056,9 @@ class ZeekrCheckin:
                         "conclusion": again["conclusion"],
                     }
                     result["claim"] = claim_res
+
+            if self.mode in ("all", "claim"):
+                self.refresh_assets()  # 领完刷新余额，避免快照停在领取前
 
             self.log(
                 "🏁 本次领取: 碎片 %d 个, 七日奖励 %d 个, 能量球 +%s, 极值 +%s"

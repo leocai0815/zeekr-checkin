@@ -449,6 +449,40 @@ class HnaMilesTest(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class ZeekrAssetsTest(unittest.TestCase):
+    """领取后余额刷新：快照不能停在「领之前」。"""
+
+    def test_refresh_assets_overwrites_preclaim_snapshot(self):
+        from unittest import mock
+        from zeekr.core import API, OK_CODE, ZeekrCheckin
+
+        eng = ZeekrCheckin("dummy-token")
+        eng.account_id = "acc1"
+        eng.assets_snapshot = {"energy_total": 100, "integral_total": 1498}
+
+        def fake_post(path, body=None, timeout=20):
+            if path == API["uncollected"]:
+                return {"code": OK_CODE, "data": {"totalVal": 150, "integralTotalVal": 0}}
+            if path == API["userHome"]:
+                return {"code": OK_CODE, "data": {"zeekr": 1499}}
+            return {"code": "x"}
+
+        with mock.patch.object(eng, "post", side_effect=fake_post):
+            eng.refresh_assets()
+        self.assertEqual(eng.assets_snapshot, {"energy_total": 150, "integral_total": 1499})
+
+    def test_refresh_assets_keeps_old_values_on_failure(self):
+        from unittest import mock
+        from zeekr.core import ZeekrCheckin
+
+        eng = ZeekrCheckin("dummy-token")
+        eng.account_id = "acc1"
+        eng.assets_snapshot = {"energy_total": 100, "integral_total": 1498}
+        with mock.patch.object(eng, "post", side_effect=RuntimeError("network")):
+            eng.refresh_assets()
+        self.assertEqual(eng.assets_snapshot, {"energy_total": 100, "integral_total": 1498})
+
+
 class LonghuRetryTest(unittest.TestCase):
     """风控时滑块失败/重试仍被拦：应换新题继续，最多 3 轮。"""
 
