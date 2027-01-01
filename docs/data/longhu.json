@@ -1,6 +1,6 @@
 {
- "updated_at": "2027-01-01 15:47",
- "day": "2027-01-01",
+ "updated_at": "2027-01-02 00:35",
+ "day": "2027-01-02",
  "accounts": [
   {
    "id": "05d7816ca2",
@@ -15,32 +15,43 @@
      "growth_value": 4496,
      "balance": 39.0,
      "updated_at": "2027-01-01 15:47"
+    },
+    {
+     "day": "2027-01-02",
+     "mini": "ok",
+     "app": "risk",
+     "mini_msg": "签到成功，获得 10 成长值",
+     "app_msg": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
+     "reward": 10,
+     "growth_value": 4506,
+     "balance": 39.0,
+     "updated_at": "2027-01-02 00:35"
     }
    ],
    "name": "龙湖会员 180****2669",
-   "growth_value": 4496,
+   "growth_value": 4506,
    "level_name": "V4",
    "balance": 39.0,
    "expiring_lz": 0.0,
    "phone": "180****2669",
-   "token_exp": "2027-01-31",
+   "token_exp": "2027-02-01",
    "token_days_left": 30,
    "token_note": "",
    "error": "",
-   "updated_at": "2027-01-01 15:47",
+   "updated_at": "2027-01-02 00:35",
    "today": {
-    "day": "2027-01-01",
+    "day": "2027-01-02",
     "mini": {
-     "status": "already",
-     "message": "今日已签到",
-     "reward": 0
+     "status": "ok",
+     "message": "签到成功，获得 10 成长值",
+     "reward": 10
     },
     "app": {
-     "status": "already",
-     "message": "今日已签到",
+     "status": "risk",
+     "message": "网络故障，请稍后再试（code=8040012，新(账号,指纹)组合需一次性人机验证，不是网络故障）",
      "reward": 0
     },
-    "reward": 0
+    "reward": 10
    }
   }
  ]
