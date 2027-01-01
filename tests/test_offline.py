@@ -344,55 +344,44 @@ class AsiaMilesTest(unittest.TestCase):
 
 
 class HnaMilesTest(unittest.TestCase):
-    SAMPLE_HTML = (
-        '<div class="myacc_lc"><ul>'
-        '<li>消费积分：<font class="red">46103.5</font> <span class="ml10">'
-        '已透支积分/透支余额：<font class="red">0/0</font></span></li>'
-        '<li>积分有效期：<font class="red">2028-05-20</font></li>'
-        '<li>近12个月累积定级积分/定级航段：<font class="red">0.0/0.0</font></li>'
-        "</ul></div>"
-        '<div><span>您的卡号是：<font class="red">3996305246</font></span>'
-        '<span class="ml10">会员等级：<font class="red">金鹏卡</font></span>'
-        '<span class="ml10">会龄：<font class="red">11</font>年</span></div>'
-    )
-    SAMPLE_HISTORY = json.dumps(
-        {
-            "cid": "3996305246",
-            "uQPTransaction": [
-                {"date": "11/29/2026 00:00:00", "cDate": "11/29/2026 21:20:02", "name": "乘机", "pointType": "消费积分"},
-                {"date": "05/20/2026 16:12:02", "name": "非航产品", "pointType": "消费积分"},
-                {"date": "11/29/2026 00:00:00", "name": "乘机", "pointType": "消费积分"},
-                {"date": "01/10/2026 00:00:00", "name": "乘机", "pointType": "消费积分"},
-            ],
-        },
-        ensure_ascii=False,
+    SAMPLE_TEXT = (
+        "金鹏俱乐部 7月电子对账单\n"
+        "您的账户详情\n"
+        "会员姓名： 某某先生\n"
+        "会员级别： 红卡\n"
+        "账单日期： 2026-07-31\n"
+        "可用消费积分 46103.50 积分\n"
+        "消费积分余额 46103.50 积分\n"
+        "当月累积消费积分 0.00 积分\n"
+        "当月定级积分 0.00\n"
+        "当月定级航段 0.00 次\n"
+        "当月使用消费积分 0.00 积分\n"
+        "积分有效期至 2028-05-20\n"
     )
 
-    def test_parse_account(self):
+    def test_parse_statement(self):
         from hna_miles import check as hm
 
-        p = hm.parse_account(self.SAMPLE_HTML)
+        p = hm.parse_statement_text(self.SAMPLE_TEXT)
         self.assertIsNotNone(p)
         self.assertEqual(p["balance"], 46103.5)
+        self.assertEqual(p["statement_date"], "2026-07-31")
+        self.assertEqual(p["level"], "红卡")
+        self.assertEqual(p["month_earned"], 0.0)
+        self.assertEqual(p["month_used"], 0.0)
+        self.assertEqual(p["tier_points"], 0.0)
+        self.assertEqual(p["tier_segments"], 0.0)
         self.assertEqual(p["expiry"], "2028-05-20")
-        self.assertEqual(p["card"], "3996305246")
-        self.assertEqual(p["level"], "金鹏卡")
-        self.assertEqual(p["member_years"], 11)
-        self.assertEqual(p["tier_points_12m"], 0.0)
-        # 未登录的页面（只有登录表单）解析不出消费积分
-        self.assertIsNone(hm.parse_account("<html><body>会员登录 会员卡号</body></html>"))
-        self.assertIsNone(hm.parse_account(""))
+        # 不是对账单的邮件解析不出来
+        self.assertIsNone(hm.parse_statement_text("会员登录 会员卡号 3996"))
+        self.assertIsNone(hm.parse_statement_text(""))
 
-    def test_parse_history(self):
+    def test_parse_statement_without_expiry(self):
         from hna_miles import check as hm
 
-        rows = hm.parse_history(self.SAMPLE_HISTORY)
-        # 去重 + 日期倒序
-        self.assertEqual([r["date"] for r in rows], ["2026-11-29", "2026-05-20", "2026-01-10"])
-        self.assertEqual(rows[0]["label"], "乘机")
-        self.assertEqual(rows[1]["label"], "非航产品")
-        self.assertEqual(hm.parse_history("not json"), [])
-        self.assertEqual(hm.parse_history('{"uQPTransaction": []}'), [])
+        p = hm.parse_statement_text("消费积分余额 46103.50 积分 账单日期：2026-07-31 会员级别：红卡")
+        self.assertEqual(p["balance"], 46103.5)
+        self.assertEqual(p["expiry"], "")
 
     def test_mask(self):
         from hna_miles import check as hm
@@ -405,21 +394,23 @@ class HnaMilesTest(unittest.TestCase):
 
     def test_build_doc_and_digest(self):
         from hna_miles import check as hm
+        from datetime import datetime
 
-        parsed = {"balance": 46103.5, "expiry": "2028-05-20", "card": "3996305246",
-                  "level": "金鹏卡", "member_years": 11, "tier_points_12m": 0.0, "tier_segments_12m": 0.0}
-        hist = hm.parse_history(self.SAMPLE_HISTORY)
-        doc = hm.build_doc(parsed, hist, today="2027-01-01")
+        parsed = hm.parse_statement_text(self.SAMPLE_TEXT)
+        prev = {"expiry": "2028-05-20", "card_masked": "3996****46", "statement_date": "2026-06-30"}
+        doc = hm.build_doc(parsed, prev, today="2027-01-01")
+        # 有效期沿用上次已知值（对账单不含有效期也没关系）
+        self.assertEqual(doc["expiry"], "2028-05-20")
         self.assertEqual(doc["days_left"], 505)
         self.assertEqual(doc["warn_level"], "normal")
         self.assertEqual(doc["balance_masked"], "46,***")
         self.assertEqual(doc["card_masked"], "3996****46")
-        self.assertTrue(doc["session_ok"])
-        self.assertEqual(doc["last_change_date"], "2026-11-29")
-        self.assertEqual(doc["last_change_label"], "乘机")
+        self.assertEqual(doc["statement_date"], "2026-07-31")
+        self.assertEqual(doc["source"], "mail")
         # 公开文档里不能出现完整卡号或姓名
         blob = json.dumps(doc, ensure_ascii=False)
         self.assertNotIn("3996305246", blob)
+        self.assertNotIn("某某", blob)
 
         d = tempfile.mkdtemp(prefix="hna-miles-")
         try:
@@ -429,7 +420,8 @@ class HnaMilesTest(unittest.TestCase):
             self.assertIn("46,***", text)
             self.assertIn("2028-05-20", text)
             self.assertIn("还剩 505 天", text)
-            self.assertIn("2026-11-29", text)
+            self.assertIn("2026-07-31", text)
+            self.assertIn("未收到新账单", text)
             self.assertNotIn("⚠️", text)
             # 90 天内提示
             text = "\n".join(hm.digest_lines(d, "2028-03-15"))
@@ -439,14 +431,14 @@ class HnaMilesTest(unittest.TestCase):
             self.assertIn("🚨", "\n".join(hm.digest_lines(d, "2028-04-25")))
             # 已过期
             self.assertIn("已过期", "\n".join(hm.digest_lines(d, "2028-06-01")))
-            # 长期没更新
-            self.assertIn("天未更新海航数据", "\n".join(hm.digest_lines(d, "2027-03-01")))
-            # 会话失效：保留旧余额并提示
-            hm.mark_session_invalid(d)
-            text = "\n".join(hm.digest_lines(d, "2027-01-02"))
-            self.assertIn("登录会话已失效", text)
-            self.assertIn("46,***", text)
-            self.assertFalse(hm.load_doc(d)["session_ok"])
+            # 很久没执行核对（每 10 天一次，30 天以上才提示）
+            self.assertIn("天没执行海航核对", "\n".join(hm.digest_lines(d, "2027-03-01")))
+            # 没读到新对账单：只刷新核对时间，余额/有效期不变
+            hm.mark_checked_no_mail(d, now=datetime(2027, 1, 11, 8, 0, 0))
+            fresh = hm.load_doc(d)
+            self.assertEqual(fresh["checked_at"], "2027-01-11 08:00:00")
+            self.assertEqual(fresh["balance_masked"], "46,***")
+            self.assertEqual(fresh["expiry"], "2028-05-20")
             # 没有数据时不产出摘要
             empty = tempfile.mkdtemp(prefix="hna-miles-empty-")
             try:
