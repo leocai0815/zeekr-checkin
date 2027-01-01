@@ -343,5 +343,119 @@ class AsiaMilesTest(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class HnaMilesTest(unittest.TestCase):
+    SAMPLE_HTML = (
+        '<div class="myacc_lc"><ul>'
+        '<li>消费积分：<font class="red">46103.5</font> <span class="ml10">'
+        '已透支积分/透支余额：<font class="red">0/0</font></span></li>'
+        '<li>积分有效期：<font class="red">2028-05-20</font></li>'
+        '<li>近12个月累积定级积分/定级航段：<font class="red">0.0/0.0</font></li>'
+        "</ul></div>"
+        '<div><span>您的卡号是：<font class="red">3996305246</font></span>'
+        '<span class="ml10">会员等级：<font class="red">金鹏卡</font></span>'
+        '<span class="ml10">会龄：<font class="red">11</font>年</span></div>'
+    )
+    SAMPLE_HISTORY = json.dumps(
+        {
+            "cid": "3996305246",
+            "uQPTransaction": [
+                {"date": "11/29/2026 00:00:00", "cDate": "11/29/2026 21:20:02", "name": "乘机", "pointType": "消费积分"},
+                {"date": "05/20/2026 16:12:02", "name": "非航产品", "pointType": "消费积分"},
+                {"date": "11/29/2026 00:00:00", "name": "乘机", "pointType": "消费积分"},
+                {"date": "01/10/2026 00:00:00", "name": "乘机", "pointType": "消费积分"},
+            ],
+        },
+        ensure_ascii=False,
+    )
+
+    def test_parse_account(self):
+        from hna_miles import check as hm
+
+        p = hm.parse_account(self.SAMPLE_HTML)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["balance"], 46103.5)
+        self.assertEqual(p["expiry"], "2028-05-20")
+        self.assertEqual(p["card"], "3996305246")
+        self.assertEqual(p["level"], "金鹏卡")
+        self.assertEqual(p["member_years"], 11)
+        self.assertEqual(p["tier_points_12m"], 0.0)
+        # 未登录的页面（只有登录表单）解析不出消费积分
+        self.assertIsNone(hm.parse_account("<html><body>会员登录 会员卡号</body></html>"))
+        self.assertIsNone(hm.parse_account(""))
+
+    def test_parse_history(self):
+        from hna_miles import check as hm
+
+        rows = hm.parse_history(self.SAMPLE_HISTORY)
+        # 去重 + 日期倒序
+        self.assertEqual([r["date"] for r in rows], ["2026-11-29", "2026-05-20", "2026-01-10"])
+        self.assertEqual(rows[0]["label"], "乘机")
+        self.assertEqual(rows[1]["label"], "非航产品")
+        self.assertEqual(hm.parse_history("not json"), [])
+        self.assertEqual(hm.parse_history('{"uQPTransaction": []}'), [])
+
+    def test_mask(self):
+        from hna_miles import check as hm
+
+        self.assertEqual(hm.mask_points(46103.5), "46,***")
+        self.assertEqual(hm.mask_points(999), "***")
+        self.assertEqual(hm.mask_points(0), "0")
+        self.assertEqual(hm.mask_card("3996305246"), "3996****46")
+        self.assertEqual(hm.mask_card("123"), "")
+
+    def test_build_doc_and_digest(self):
+        from hna_miles import check as hm
+
+        parsed = {"balance": 46103.5, "expiry": "2028-05-20", "card": "3996305246",
+                  "level": "金鹏卡", "member_years": 11, "tier_points_12m": 0.0, "tier_segments_12m": 0.0}
+        hist = hm.parse_history(self.SAMPLE_HISTORY)
+        doc = hm.build_doc(parsed, hist, today="2027-01-01")
+        self.assertEqual(doc["days_left"], 505)
+        self.assertEqual(doc["warn_level"], "normal")
+        self.assertEqual(doc["balance_masked"], "46,***")
+        self.assertEqual(doc["card_masked"], "3996****46")
+        self.assertTrue(doc["session_ok"])
+        self.assertEqual(doc["last_change_date"], "2026-11-29")
+        self.assertEqual(doc["last_change_label"], "乘机")
+        # 公开文档里不能出现完整卡号或姓名
+        blob = json.dumps(doc, ensure_ascii=False)
+        self.assertNotIn("3996305246", blob)
+
+        d = tempfile.mkdtemp(prefix="hna-miles-")
+        try:
+            hm.save_doc(d, doc)
+            text = "\n".join(hm.digest_lines(d, "2027-01-01"))
+            self.assertIn("海航金鹏", text)
+            self.assertIn("46,***", text)
+            self.assertIn("2028-05-20", text)
+            self.assertIn("还剩 505 天", text)
+            self.assertIn("2026-11-29", text)
+            self.assertNotIn("⚠️", text)
+            # 90 天内提示
+            text = "\n".join(hm.digest_lines(d, "2028-03-15"))
+            self.assertIn("⚠️", text)
+            self.assertIn("还剩 66 天", text)
+            # 30 天内重点提示
+            self.assertIn("🚨", "\n".join(hm.digest_lines(d, "2028-04-25")))
+            # 已过期
+            self.assertIn("已过期", "\n".join(hm.digest_lines(d, "2028-06-01")))
+            # 长期没更新
+            self.assertIn("天未更新海航数据", "\n".join(hm.digest_lines(d, "2027-03-01")))
+            # 会话失效：保留旧余额并提示
+            hm.mark_session_invalid(d)
+            text = "\n".join(hm.digest_lines(d, "2027-01-02"))
+            self.assertIn("登录会话已失效", text)
+            self.assertIn("46,***", text)
+            self.assertFalse(hm.load_doc(d)["session_ok"])
+            # 没有数据时不产出摘要
+            empty = tempfile.mkdtemp(prefix="hna-miles-empty-")
+            try:
+                self.assertEqual(hm.digest_lines(empty, "2027-01-01"), [])
+            finally:
+                shutil.rmtree(empty, ignore_errors=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

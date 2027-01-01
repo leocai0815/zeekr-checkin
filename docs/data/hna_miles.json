@@ -1,0 +1,40 @@
+{
+  "updated_at": "2027-01-01 13:58:12",
+  "card_masked": "3996****46",
+  "level": "金鹏卡",
+  "member_years": 11,
+  "balance_masked": "46,***",
+  "expiry": "2028-05-20",
+  "days_left": 505,
+  "warn_level": "normal",
+  "warn_days": 90,
+  "urgent_days": 30,
+  "tier_points_12m": 0.0,
+  "tier_segments_12m": 0.0,
+  "last_change_date": "2026-11-29",
+  "last_change_label": "乘机",
+  "recent_changes": [
+    {
+      "date": "2026-11-29",
+      "label": "乘机"
+    },
+    {
+      "date": "2026-11-20",
+      "label": "乘机"
+    },
+    {
+      "date": "2026-05-20",
+      "label": "非航产品"
+    },
+    {
+      "date": "2026-01-10",
+      "label": "乘机"
+    },
+    {
+      "date": "2026-01-07",
+      "label": "乘机"
+    }
+  ],
+  "session_ok": true,
+  "session_checked_at": "2027-01-01 13:58:12"
+}

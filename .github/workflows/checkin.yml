@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: 判断是否检查亚洲万里通（每月 1 日早间场或手动触发）
+      - name: 判断是否执行月度检查（亚洲万里通 / 海航金鹏，每月 1 日早间场或手动触发）
         id: asia_gate
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -56,6 +56,13 @@ jobs:
           NETEASE_EMAIL: ${{ secrets.NETEASE_EMAIL }}
           NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
         run: python asia_miles/check.py
+
+      - name: 海航金鹏消费积分检测（每月一次，只读接口）
+        if: steps.asia_gate.outputs.run == 'true'
+        continue-on-error: true
+        env:
+          HNA_SESSION: ${{ secrets.HNA_SESSION }}
+        run: python hna_miles/check.py
 
       - name: 安装龙湖滑块求解依赖（仅风控时需要）
         run: npm install --prefix longhu/tools playwright-core --no-save --no-audit --no-fund --silent
