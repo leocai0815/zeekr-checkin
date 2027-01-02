@@ -579,7 +579,7 @@ def compute_progress(txs, month, months):
         # 还没过门槛：先补合资格签账差额，达标后再刷满 2.6% 对应的月上限 Apple Pay 金额
         mobile_spend_to_cap = mobile_remaining + PULSE_MOBILE_CAP_RC / PULSE_MOBILE_RATE
 
-    # --- 最红签账奖赏-中国内地（餐饮 3%）：达标后当月全部合资格餐饮都计（条款「当中的」） ---
+    # --- 最红签账奖赏-中国内地（餐饮 3%）：当月合资格签账满门槛后，当月全部餐饮（含门槛内部分）都计 ---
     dining_spent = sum(
         float(t.get("amount") or 0)
         for t in month_txs
@@ -595,8 +595,8 @@ def compute_progress(txs, month, months):
         dining_remaining = max(0.0, INLAND_DINING_TARGET - eligible_spent)
         dining_rc = 0.0
         dining_to_cap = None
-        # 还没过门槛：先补合资格签账差额（任意），达标后再刷满 3% 对应的月上限餐饮
-        dining_spend_to_cap = dining_remaining + INLAND_DINING_CAP_RC / INLAND_DINING_RATE
+        # 还没过门槛：门槛内的餐饮也计返现，所以到 80 RC 上限只差「当月餐饮共 ¥2,666.67」的缺口（补的全是餐饮，顺带过门槛）
+        dining_spend_to_cap = max(0.0, INLAND_DINING_CAP_RC / INLAND_DINING_RATE - dining_spent)
 
     # --- 最红自主奖赏 5X（年度首 HK$100,000，合资格签账不含电子钱包） ---
     annual_cny = 0.0
@@ -739,34 +739,14 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
     lines = ["### 💳 汇丰 Pulse 本月刷卡", ""]
 
     if month and month != today[:7]:
-        lines.append("- ⚠️ 流水数据停在 %s（%s 更新），本月还没刷新" % (month, (doc.get("updated_at") or "")[:10]))
+        lines.append("⚠️ 流水数据停在 %s（%s 更新），本月还没刷新" % (month, (doc.get("updated_at") or "")[:10]))
     c_dining = (cats.get("dining") or {}).get("amount") or 0
     c_apple = (cats.get("applepay") or {}).get("amount") or 0
     c_other = (cats.get("other") or {}).get("amount") or 0
     lines.append(
-        "- %s 已记 %d 笔共 ¥%s（餐饮 ¥%s · Apple Pay ¥%s · 其他无卡 ¥%s；美团两边都算）"
+        "%s 已记 %d 笔共 ¥%s（餐饮 ¥%s · Apple Pay ¥%s · 其他无卡 ¥%s；美团两边都算）"
         % (month or "-", int(doc.get("count") or 0), _fmt_money(doc.get("total") or 0),
            _fmt_money(c_dining), _fmt_money(c_apple), _fmt_money(c_other))
-    )
-    eligible_total = doc.get("eligible_total")
-    ewallet_total = doc.get("ewallet_total") or 0
-    if eligible_total is None:
-        eligible_total = max(0.0, float(doc.get("total") or 0) - float(ewallet_total))
-    if float(ewallet_total) > 0:
-        lines.append(
-            "- 合资格签账 ¥%s（已剔除电子钱包 ¥%s，按条款不计入特别奖赏/餐饮/5X）"
-            % (_fmt_money(eligible_total), _fmt_money(ewallet_total))
-        )
-    base = prog.get("base_reward") or {}
-    base_spend = base.get("spend")
-    if base_spend is None:
-        base_spend = doc.get("total") or 0
-    base_rc = base.get("earned_rc")
-    if base_rc is None:
-        base_rc = float(base_spend) * (rs.get("base_reward_rate") or BASE_REWARD_RATE)
-    lines.append(
-        "- 基础奖赏 0.4%%：约 %s RC（¥%s × 0.4%%，每 ¥250 得 $1）"
-        % (_fmt_rc(base_rc), _fmt_money(base_spend))
     )
 
     pm = prog.get("pulse_mobile") or {}
@@ -777,38 +757,23 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
         pm_eligible = pm.get("eligible_spent")
         if pm_eligible is None:
             pm_eligible = pm.get("spent") or 0
-        pm_apple = pm.get("spent") or 0
         pm_gap = pm.get("remaining") or 0
         pm_reward_spend = pm.get("cap_reward_spend")
         if pm_reward_spend is None:
             pm_reward_spend = round(pm_cap / pm_rate, 2)
-        if not pm.get("qualified"):
-            pm_to_cap = pm.get("spend_to_cap")
-            if pm_to_cap is None:
-                pm_to_cap = pm_gap + pm_reward_spend
-            pm_total = pm.get("cap_total_spend")
-            if pm_total is None:
-                pm_total = round(pm_eligible + pm_to_cap, 2)
-            lines.append(
-                "- Pulse 特别奖赏 2.6%%：本月合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中 Apple Pay ¥%s）；月上限 %s RC 倒算共需合资格签账 ¥%s，还需 ¥%s（过门槛 ¥%s + 达标后 Apple Pay ¥%s）"
-                % (_fmt_money(pm_eligible), _fmt_target(pm_target), _fmt_money(pm_gap),
-                   _fmt_money(pm_apple), _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_to_cap),
-                   _fmt_money(pm_gap), _fmt_money(pm_reward_spend))
-            )
-        else:
-            line = "- Pulse 特别奖赏 2.6%%：本月合资格签账 ¥%s 已过 ¥%s 门槛 ✅（其中 Apple Pay ¥%s），已赚 %s RC" % (
-                _fmt_money(pm_eligible), _fmt_target(pm_target), _fmt_money(pm_apple),
-                _fmt_rc(pm.get("earned_rc") or 0))
-            to_cap = pm.get("remaining_to_cap")
-            if to_cap is not None and to_cap > 0.005:
-                pm_total = pm.get("cap_total_spend")
-                if pm_total is None:
-                    pm_total = round(pm_eligible + to_cap, 2)
-                line += "；月上限 %s RC 倒算共需合资格签账 ¥%s（已刷 ¥%s + 达标后还可刷 Apple Pay ¥%s）" % (
-                    _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_eligible), _fmt_money(to_cap))
-            elif to_cap is not None:
-                line += "（已到 %s RC 月上限）" % _fmt_rc(pm_cap)
-            lines.append(line)
+        pm_to_cap = pm.get("spend_to_cap")
+        if pm_to_cap is None:
+            pm_to_cap = round(pm_gap + pm_reward_spend, 2)
+        pm_total = pm.get("cap_total_spend")
+        if pm_total is None:
+            pm_total = round(float(pm_eligible) + float(pm_to_cap), 2)
+        line = "Pulse 特别奖赏 2.6%%：本月合资格签账已 ¥%s / 门槛 ¥%s%s；月上限合资格签账 ¥%s，还需 ¥%s" % (
+            _fmt_money(pm_eligible), _fmt_target(pm_target),
+            " ✅" if pm.get("qualified") else "",
+            _fmt_money(pm_total), _fmt_money(pm_to_cap))
+        if pm.get("qualified") and (pm.get("remaining_to_cap") is not None) and float(pm["remaining_to_cap"]) <= 0.005:
+            line += "（已到 %s RC 月上限）" % _fmt_rc(pm_cap)
+        lines.append(line)
 
     din = prog.get("inland_dining") or {}
     din_target = rs.get("inland_dining_target") or INLAND_DINING_TARGET
@@ -816,38 +781,25 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
     din_cap = din.get("cap_rc") or INLAND_DINING_CAP_RC
     if din:
         din_inland = din.get("inland_spent") or 0
-        din_gap = din.get("remaining") or 0
         din_reward_spend = din.get("cap_reward_spend")
         if din_reward_spend is None:
             din_reward_spend = round(din_cap / din_rate, 2)
-        if not din.get("qualified"):
-            din_to_cap = din.get("spend_to_cap")
-            if din_to_cap is None:
-                din_to_cap = din_gap + din_reward_spend
-            lines.append(
-                "- 最红内地餐饮 3%%：内地合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中餐饮 ¥%s）；月上限 %s RC 倒算需当月餐饮共 ¥%s（达标后全计），合计还需刷 ¥%s（过门槛 ¥%s + 餐饮 ¥%s）"
-                % (_fmt_money(din_inland), _fmt_target(din_target), _fmt_money(din_gap),
-                   _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din_cap),
-                   _fmt_money(din_reward_spend), _fmt_money(din_to_cap),
-                   _fmt_money(din_gap), _fmt_money(din_reward_spend))
-            )
-        else:
-            line = "- 最红内地餐饮 3%%：内地合资格签账 ¥%s 已过 ¥%s 门槛 ✅，当月餐饮 ¥%s（含门槛内部分）已赚 %s RC" % (
-                _fmt_money(din_inland), _fmt_target(din_target),
-                _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din.get("earned_rc") or 0))
-            to_cap = din.get("remaining_dining_to_cap")
-            if to_cap is not None and to_cap > 0.005:
-                line += "；月上限 %s RC 倒算需当月餐饮共 ¥%s（达标后全计），还可刷餐饮 ¥%s" % (
-                    _fmt_rc(din_cap), _fmt_money(din_reward_spend), _fmt_money(to_cap))
-            elif to_cap is not None:
-                line += "（已到 %s RC 月上限）" % _fmt_rc(din_cap)
-            lines.append(line)
+        din_to_cap = din.get("spend_to_cap")
+        if din_to_cap is None:
+            din_to_cap = round(max(0.0, float(din_reward_spend) - float(din.get("dining_spent") or 0)), 2)
+        line = "最红内地餐饮 3%%：内地合资格签账已 ¥%s / 门槛 ¥%s%s；月上限当月餐饮共 ¥%s，合计还需刷 ¥%s（餐饮 ¥%s）" % (
+            _fmt_money(din_inland), _fmt_target(din_target),
+            " ✅" if din.get("qualified") else "",
+            _fmt_money(din_reward_spend), _fmt_money(din_to_cap), _fmt_money(din_to_cap))
+        if din.get("qualified") and (din.get("remaining_dining_to_cap") is not None) and float(din["remaining_dining_to_cap"]) <= 0.005:
+            line += "（已到 %s RC 月上限）" % _fmt_rc(din_cap)
+        lines.append(line)
 
     an = prog.get("annual_5x") or {}
     if an:
         an_cap_rc = an.get("cap_rc") or round(ANNUAL_5X_CAP_HKD * ANNUAL_5X_RATE, 2)
         lines.append(
-            "- 最红自主 5X（赏世界 2%%）：本年合资格签账约 ¥%s（按 1.08 约 HK$%s），已赚 %s RC / 上限 %s RC，距 HK$%s 还差约 HK$%s（仅无卡部分，不含线下）"
+            "最红自主 5X（赏世界 2%%）：本年合资格签账约 ¥%s（按 1.08 约 HK$%s），已赚 %s RC / 上限 %s RC，距 HK$%s 还差约 HK$%s（仅无卡部分，不含线下）"
             % (_fmt_money(an.get("spent_cny") or 0), "{:,.0f}".format(float(an.get("spent_hkd") or 0)),
                _fmt_rc(an.get("earned_rc") or 0), "{:,.0f}".format(float(an_cap_rc)),
                "{:,.0f}".format(float(an.get("cap_hkd") or ANNUAL_5X_CAP_HKD)),
@@ -856,14 +808,20 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
 
     pm_rc = (pm.get("earned_rc") or 0) if pm else 0
     din_rc = (din.get("earned_rc") or 0) if din else 0
+    base = prog.get("base_reward") or {}
+    base_rc = base.get("earned_rc")
+    if base_rc is None:
+        base_spend = base.get("spend")
+        if base_spend is None:
+            base_spend = doc.get("total") or 0
+        base_rc = float(base_spend) * (rs.get("base_reward_rate") or BASE_REWARD_RATE)
     total_rc = prog.get("month_total_rc")
     if total_rc is None:
         total_rc = float(base_rc) + float(pm_rc) + float(din_rc)
     lines.append(
-        "- 本月预计返现约 %s RC（基础 %s + 特别奖赏 %s + 餐饮 %s；年度 5X 另计）"
+        "本月预计返现约 %s RC（基础 %s + 特别奖赏 %s + 餐饮 %s；年度 5X 另计）"
         % (_fmt_rc(total_rc), _fmt_rc(base_rc), _fmt_rc(pm_rc), _fmt_rc(din_rc))
     )
-    lines.append("- 注意：三项优惠都须先在 Reward+ 登记（5X 须选「赏世界」），登记前签账不计；电子钱包按条款不计入")
 
     updated = doc.get("updated_at") or ""
     if updated:
@@ -872,10 +830,17 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
         except ValueError:
             age = 0
         if age > stale_after:
-            lines.append("- ⚠️ 已 %d 天没刷新汇丰流水（上次 %s）" % (age, updated[:16]))
+            lines.append("⚠️ 已 %d 天没刷新汇丰流水（上次 %s）" % (age, updated[:16]))
+
+    # 行间用两个空格做 markdown 硬换行（无列表符号时防止 Server酱 把行挤成一段）
+    out = []
+    for i, l in enumerate(lines):
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if l and not l.startswith("###") and nxt:
+            out.append(l + "  ")
         else:
-            lines.append("- 更新于 %s（每日读邮件自动更新）" % updated[5:16])
-    return lines
+            out.append(l)
+    return out
 
 
 # --------------------------------------------------------------------------- #
