@@ -5,7 +5,8 @@ on:
     # 时间均为 UTC，北京时间 = UTC+8
     - cron: "10 0 * * *"    # 北京 08:10 早间场（全流程）
     - cron: "5 13 * * *"    # 北京 21:05 晚间场（全流程兜底：早上失败/没跑时自动补签）
-    - cron: "35 13 * * *"   # 北京 21:35 只领取（补领延迟入账的碎片/能量球/极值）
+    - cron: "20 13 * * *"   # 北京 21:20 汇丰读邮件（专用场次：只读邮箱交易通知，不签到）
+    - cron: "35 13 * * *"   # 北京 21:35 只领取（补领延迟入账的碎片/能量球/极值，日报用 21:20 读到的汇丰数据）
   workflow_dispatch:
     inputs:
       mode:
@@ -77,7 +78,8 @@ jobs:
           NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
         run: python hna_miles/check.py
 
-      - name: 汇丰 Pulse 刷卡流水与返现进度（每日，只读邮箱交易通知）
+      - name: 汇丰 Pulse 刷卡流水与返现进度（每天 21:20 一次，只读邮箱交易通知）
+        if: github.event.schedule == '20 13 * * *' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
           NETEASE_EMAIL: ${{ secrets.NETEASE_EMAIL }}
@@ -85,9 +87,11 @@ jobs:
         run: python hsbc/check.py
 
       - name: 安装龙湖滑块求解依赖（仅风控时需要）
+        if: github.event.schedule != '20 13 * * *'
         run: npm install --prefix longhu/tools playwright-core --no-save --no-audit --no-fund --silent
 
       - name: 龙湖天街签到
+        if: github.event.schedule != '20 13 * * *'
         env:
           LONGFOR_TOKEN: ${{ secrets.LONGFOR_TOKEN }}
           LONGFOR_DX_TOKEN: ${{ secrets.LONGFOR_DX_TOKEN }}
@@ -100,6 +104,7 @@ jobs:
           python longhu/run.py
 
       - name: 执行签到
+        if: github.event.schedule != '20 13 * * *'
         env:
           ZEEKR_TOKEN: ${{ secrets.ZEEKR_TOKEN }}
           ZEEKR_TOKENS: ${{ secrets.ZEEKR_TOKENS }}
