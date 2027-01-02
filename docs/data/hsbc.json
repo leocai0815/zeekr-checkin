@@ -1,0 +1,66 @@
+{
+  "updated_at": "2027-01-02 21:03:35",
+  "checked_at": "2027-01-02 21:03:35",
+  "source": "mail",
+  "card_last4": "1235",
+  "month": "2027-01",
+  "count": 0,
+  "total": 0.0,
+  "categories": {
+    "dining": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "applepay": {
+      "amount": 0.0,
+      "count": 0
+    },
+    "other": {
+      "amount": 0.0,
+      "count": 0
+    }
+  },
+  "months": {
+    "2027-01": {
+      "count": 0,
+      "total": 0.0
+    }
+  },
+  "progress": {
+    "rules": {
+      "pulse_mobile_target": 3000.0,
+      "pulse_mobile_rate": 0.026,
+      "pulse_mobile_cap_rc": 100.0,
+      "inland_dining_target": 1200.0,
+      "inland_dining_rate": 0.03,
+      "inland_dining_cap_rc": 80.0,
+      "annual_5x_cap_hkd": 100000.0,
+      "annual_5x_rate": 0.024,
+      "cny_to_hkd": 1.08
+    },
+    "pulse_mobile": {
+      "spent": 0.0,
+      "qualified": false,
+      "remaining": 3000.0,
+      "earned_rc": 0.0,
+      "cap_rc": 100.0,
+      "remaining_to_cap": null
+    },
+    "inland_dining": {
+      "inland_spent": 0.0,
+      "dining_spent": 0.0,
+      "qualified": false,
+      "remaining": 1200.0,
+      "earned_rc": 0.0,
+      "cap_rc": 80.0,
+      "remaining_dining_to_cap": null
+    },
+    "annual_5x": {
+      "spent_cny": 0.0,
+      "spent_hkd": 0.0,
+      "cap_hkd": 100000.0,
+      "remaining_hkd": 100000.0,
+      "earned_rc": 0.0
+    }
+  }
+}

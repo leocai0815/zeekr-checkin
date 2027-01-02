@@ -449,6 +449,203 @@ class HnaMilesTest(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class HsbcTest(unittest.TestCase):
+    EN_TX = (
+        "HSBC Credit Card Transaction Notification\n"
+        "Dear Customer\n"
+        "We have recorded the following card-not-present* transaction:\n"
+        "Credit card number\nEnding with 1235\n"
+        "Merchant\nMEITUAN\n"
+        "Date\n31 Dec\n"
+        "Amount\nCNY151.91\n"
+        "* Card-not-present transactions refer to credit card payments without presenting physical\n"
+        "card or digital wallet.\n"
+        "滙豐信用卡交易通知\n"
+        "我們記錄到一筆無卡*交易，詳情如下：\n"
+        "信用卡號碼\n結尾數字 1235\n"
+        "商戶\n美團\n"
+        "日期\n12月31日\n"
+        "金額\nCNY151.91\n"
+    )
+    ZH_TX = (
+        "我們記錄到一筆無卡*交易，詳情如下：\n"
+        "信用卡號碼\n結尾數字 1235\n"
+        "商戶\nPINDUODUO PLATFORM\n"
+        "日期\n7 Dec\n"
+        "金額\nCNY16.38\n"
+    )
+
+    def test_parse_tx(self):
+        from hsbc import check as hc
+
+        p = hc.parse_tx_text(self.EN_TX)
+        self.assertIsNotNone(p)
+        self.assertEqual(p["merchant"], "MEITUAN")
+        self.assertEqual((p["month"], p["day"]), (12, 31))
+        self.assertEqual(p["currency"], "CNY")
+        self.assertEqual(p["amount"], 151.91)
+        self.assertEqual(p["card_last4"], "1235")
+
+        p = hc.parse_tx_text(self.ZH_TX)
+        self.assertEqual(p["merchant"], "PINDUODUO PLATFORM")
+        self.assertEqual(p["amount"], 16.38)
+
+        # 中文日期写法
+        self.assertEqual(hc.parse_tx_date("12月7日"), (12, 7))
+        # 不是交易通知的邮件、缺字段的正文都解析不出来
+        self.assertIsNone(hc.parse_tx_text("Fund transfer credit advice Ref: [DCV40812829]"))
+        self.assertIsNone(hc.parse_tx_text("卡 not-present Merchant Date Amount"))
+        self.assertIsNone(hc.parse_tx_text(""))
+
+    def test_classify_and_year(self):
+        from hsbc import check as hc
+        from datetime import datetime
+
+        self.assertEqual(hc.classify_merchant("MEITUAN"), "dining")
+        self.assertEqual(hc.classify_merchant("PINDUODUO PLATFORM"), "applepay")
+        self.assertEqual(hc.classify_merchant("Alipay"), "other")
+        self.assertEqual(hc.classify_merchant("Tenpay Technology Co"), "other")
+        # 12 月 31 日的交易，邮件 1 月 1 日才到 → 仍算上一年
+        self.assertEqual(hc.resolve_tx_date(12, 31, datetime(2027, 1, 1, 0, 5)), "2026-12-31")
+        self.assertEqual(hc.resolve_tx_date(1, 1, datetime(2027, 1, 1, 0, 5)), "2027-01-01")
+        self.assertEqual(hc.resolve_tx_date(31, 12, datetime(2026, 12, 31, 23, 59)), "")
+
+    def _txs(self):
+        rows = [
+            ("2027-01-01", "MEITUAN", "dining", 500.00),
+            ("2027-01-02", "Alipay", "other", 800.00),
+            ("2027-01-03", "PINDUODUO PLATFORM", "applepay", 1000.00),
+            ("2027-01-04", "PINDUODUO PLATFORM", "applepay", 2500.00),
+            ("2027-01-05", "MEITUAN", "dining", 300.00),
+            ("2027-01-06", "PINDUODUO PLATFORM", "applepay", 500.00),
+        ]
+        out = []
+        for i, (day, merchant, cat, amt) in enumerate(rows):
+            out.append({
+                "date": day, "merchant": merchant, "category": cat, "currency": "CNY",
+                "amount": amt, "card_last4": "1235", "mail_ts": 1000 + i,
+                "mail_date": day + " 12:00", "uid": i + 1,
+            })
+        return out
+
+    def test_progress_simulation(self):
+        from hsbc import check as hc
+
+        txs = self._txs()
+        months = {"2026-12": {"count": 1, "total": 1000.0}, "2027-01": {"count": 6, "total": 5600.0}}
+        prog = hc.compute_progress(txs, "2027-01", months)
+        pm = prog["pulse_mobile"]
+        self.assertTrue(pm["qualified"])
+        self.assertEqual(pm["spent"], 4000.0)  # Apple Pay 本月合计（含达标后的 500）
+        self.assertEqual(pm["earned_rc"], 13.0)  # 只有达标后的 500 × 2.6% 计入
+        self.assertEqual(pm["remaining"], 0.0)
+        self.assertEqual(pm["remaining_to_cap"], round((100 - 13) / 0.026, 2))
+
+        din = prog["inland_dining"]
+        self.assertTrue(din["qualified"])
+        self.assertEqual(din["inland_spent"], 5600.0)
+        self.assertEqual(din["dining_spent"], 800.0)
+        self.assertEqual(din["earned_rc"], 9.0)  # 达标那笔餐饮(500)不计，之后 300 × 3%
+        self.assertEqual(din["remaining_dining_to_cap"], round((80 - 9) / 0.03, 2))
+
+        an = prog["annual_5x"]
+        self.assertEqual(an["spent_cny"], 6600.0)
+        self.assertEqual(an["spent_hkd"], round(6600.0 * hc.CNY_TO_HKD, 0))
+        self.assertEqual(an["remaining_hkd"], round(hc.ANNUAL_5X_CAP_HKD - 6600.0 * hc.CNY_TO_HKD, 0))
+
+        # 都没达标时：剩余额度 = 门槛 - 已刷
+        only = hc.compute_progress(
+            [{"date": "2027-01-01", "merchant": "MEITUAN", "category": "dining", "currency": "CNY",
+              "amount": 300.0, "card_last4": "1235", "mail_ts": 1, "uid": 1}],
+            "2027-01", {},
+        )
+        self.assertFalse(only["pulse_mobile"]["qualified"])
+        self.assertEqual(only["pulse_mobile"]["remaining"], 3000.0)
+        self.assertIsNone(only["pulse_mobile"]["remaining_to_cap"])
+        self.assertFalse(only["inland_dining"]["qualified"])
+        self.assertEqual(only["inland_dining"]["remaining"], 900.0)
+        self.assertIsNone(only["inland_dining"]["remaining_dining_to_cap"])
+        self.assertEqual(only["inland_dining"]["earned_rc"], 0.0)
+
+        # 外币交易不计入人民币汇总
+        usd = hc.compute_progress(
+            [{"date": "2027-01-01", "merchant": "MEITUAN", "category": "dining", "currency": "USD",
+              "amount": 100.0, "card_last4": "1235", "mail_ts": 1, "uid": 1}],
+            "2027-01", {},
+        )
+        self.assertEqual(usd["inland_dining"]["inland_spent"], 0.0)
+
+    def test_build_doc_and_digest(self):
+        from hsbc import check as hc
+
+        txs = self._txs()
+        prev = {"card_last4": "1235", "months": {"2026-12": {"count": 2, "total": 1000.0}}}
+        from datetime import datetime
+
+        doc = hc.build_doc(txs, today="2027-01-06", now=datetime(2027, 1, 6, 21, 0, 0), prev=prev)
+        self.assertEqual(doc["month"], "2027-01")
+        self.assertEqual(doc["count"], 6)
+        self.assertEqual(doc["total"], 5600.0)
+        self.assertEqual(doc["categories"]["dining"], {"amount": 800.0, "count": 2})
+        self.assertEqual(doc["categories"]["applepay"], {"amount": 4000.0, "count": 3})
+        self.assertEqual(doc["categories"]["other"], {"amount": 800.0, "count": 1})
+        self.assertEqual(doc["card_last4"], "1235")
+        self.assertEqual(doc["months"]["2026-12"], {"count": 2, "total": 1000.0})
+        self.assertEqual(doc["months"]["2027-01"], {"count": 6, "total": 5600.0})
+        self.assertEqual(doc["source"], "mail")
+        # 公开文档不能出现单笔交易/原文商户名/完整卡号
+        blob = json.dumps(doc, ensure_ascii=False)
+        for bad in ("MEITUAN", "PINDUODUO", "Alipay", "merchant"):
+            self.assertNotIn(bad, blob)
+
+        d = tempfile.mkdtemp(prefix="hsbc-")
+        try:
+            hc.save_doc(d, doc)
+            text = "\n".join(hc.digest_lines(d, "2027-01-06"))
+            self.assertIn("汇丰 Pulse", text)
+            self.assertIn("已记 6 笔共 ¥5,600.00", text)
+            self.assertIn("餐饮 ¥800.00", text)
+            self.assertIn("Apple Pay ¥4,000.00", text)
+            self.assertIn("已满 ¥3,000 门槛", text)
+            self.assertIn("已过 ¥1,200 门槛", text)
+            self.assertIn("已赚 13 RC", text)
+            self.assertIn("已赚 9 RC", text)
+            self.assertNotIn("⚠️", text)
+
+            # 还没达标时的摘要：给出「还差多少」
+            early_txs = [
+                {"date": "2027-01-03", "merchant": "PINDUODUO PLATFORM", "category": "applepay",
+                 "currency": "CNY", "amount": 1000.0, "card_last4": "1235", "mail_ts": 1, "uid": 1},
+                {"date": "2027-01-03", "merchant": "Alipay", "category": "other",
+                 "currency": "CNY", "amount": 150.0, "card_last4": "1235", "mail_ts": 2, "uid": 2},
+            ]
+            early = hc.build_doc(
+                early_txs, today="2027-01-03", now=datetime(2027, 1, 3, 21, 0, 0),
+                prev={"card_last4": "1235", "months": {}},
+            )
+            hc.save_doc(d, early)
+            text = "\n".join(hc.digest_lines(d, "2027-01-03"))
+            self.assertIn("还差 ¥2,000.00", text)  # Apple Pay 已 1000，门槛 3000
+            self.assertIn("还差 ¥50.00", text)     # 内地签账已 1150，门槛 1200
+            self.assertNotIn("⚠️", text)
+
+            # 跨月没刷新：提示数据停在旧月份
+            text = "\n".join(hc.digest_lines(d, "2027-02-01"))
+            self.assertIn("本月还没刷新", text)
+            # 超过 3 天没刷新：提示
+            text = "\n".join(hc.digest_lines(d, "2027-01-10"))
+            self.assertIn("天没刷新汇丰流水", text)
+
+            # 没有数据时不产出摘要
+            empty = tempfile.mkdtemp(prefix="hsbc-empty-")
+            try:
+                self.assertEqual(hc.digest_lines(empty, "2027-01-01"), [])
+            finally:
+                shutil.rmtree(empty, ignore_errors=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class ZeekrAssetsTest(unittest.TestCase):
     """领取后余额刷新：快照不能停在「领之前」。"""
 

@@ -77,6 +77,13 @@ jobs:
           NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
         run: python hna_miles/check.py
 
+      - name: 汇丰 Pulse 刷卡流水与返现进度（每日，只读邮箱交易通知）
+        continue-on-error: true
+        env:
+          NETEASE_EMAIL: ${{ secrets.NETEASE_EMAIL }}
+          NETEASE_AUTH_CODE: ${{ secrets.NETEASE_AUTH_CODE }}
+        run: python hsbc/check.py
+
       - name: 安装龙湖滑块求解依赖（仅风控时需要）
         run: npm install --prefix longhu/tools playwright-core --no-save --no-audit --no-fund --silent
 

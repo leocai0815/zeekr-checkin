@@ -258,6 +258,11 @@ def main():
             extra_blocks.append(hna_miles.digest_lines(args.data_dir, day))
         except Exception as exc:  # noqa: BLE001
             print("海航金鹏摘要读取失败：%s" % exc)
+        try:
+            from hsbc import check as hsbc_check
+            extra_blocks.append(hsbc_check.digest_lines(args.data_dir, day))
+        except Exception as exc:  # noqa: BLE001
+            print("汇丰流水摘要读取失败：%s" % exc)
         head, text = build_daily_text(summary, today_records, day, extra_blocks)
         channel = "Server酱" if sckey else "WxPusher"
         err = notify.send(head, text, sendkey=sckey, spt=spt)

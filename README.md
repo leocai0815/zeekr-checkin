@@ -60,8 +60,8 @@ GitHub Pages（静态面板，手机/电脑浏览器打开）
 | `LONGFOR_DX_TOKEN` | 该龙湖账号自己的顶象设备指纹（40 位） | 与 `LONGFOR_TOKEN` 成对填写 |
 | `LONGFOR_APP_MODE` | `auto`（默认，双端都签）/ `manual`（只查 App 入口）/ `off` | 可选 |
 | `LONGFOR_CAPTCHA` | 一次性滑块凭证 `<token>:<指纹>` | 可选，仅首次签到被风控拦时临时填一次 |
-| `NETEASE_EMAIL` | 接收国泰 / 金鹏邮件的网易邮箱地址（如 `yourname@163.com`） | 可选，亚洲万里通、海航金鹏都读这个邮箱，见对应章节 |
-| `NETEASE_AUTH_CODE` | 网易邮箱 IMAP 授权码（不是登录密码） | 与 `NETEASE_EMAIL` 成对填写（两个模块共用）|
+| `NETEASE_EMAIL` | 接收国泰 / 金鹏 / 汇丰邮件的网易邮箱地址（如 `yourname@163.com`） | 可选，亚洲万里通、海航金鹏、汇丰 Pulse 都读这个邮箱，见对应章节 |
+| `NETEASE_AUTH_CODE` | 网易邮箱 IMAP 授权码（不是登录密码） | 与 `NETEASE_EMAIL` 成对填写（三个模块共用）|
 | `SERVERCHAN_SENDKEY` | Server酱 Turbo 的 SendKey（形如 `SCT...`） | 可选，微信收通知用，见第 6 步 |
 | `WXPUSHER_SPT` | WxPusher 的极简推送 SPT | 可选，备选通道（需装 WxPusher App 才收得到），二者只配一个 |
 
@@ -189,6 +189,29 @@ python longhu/login.py verify 123456           # 3. 换 token，并打印资料�
 1. 邮箱要能收到金鹏的电子对账单。金鹏默认把对账单发到会员登记的邮箱；如果不是本仓库 `NETEASE_EMAIL` 指向的 163 邮箱，请在原邮箱加一条自动转发（发件人含 `hnair`，或主题含「金鹏」→ 转发到 163），或者把登记邮箱改成 163。
 2. Actions →「极氪自动签到」→ Run workflow 手动跑一次，日志出现 `已写入 …/docs/data/hna_miles.json` 或 `没读到新的金鹏对账单邮件，视为积分无变动` 即正常。
 
+### 汇丰 Pulse 刷卡流水与返现进度提醒（已内置，可选开启，每日读一次邮件）
+
+代码在 `hsbc/check.py`（纯 Python 标准库，无第三方依赖）。**不登录网银 / Reward+**，只读邮箱里汇丰发来的「信用卡交易通知」邮件，记本月流水并算三条返现活动的进度，接进每晚 21:35 的 Server酱 日报。
+
+**口径（按 2027 年 Reward+ Pulse 活动摘要）**
+- 邮件里的交易都是**无卡交易**（网购 / App 内付款；线下 Apple Pay、云闪付、实体卡不会发这种邮件，所以统计只覆盖无卡部分）。
+- 分类：商户含 `MEITUAN` / 美团 → **餐饮**；含 `PINDUODUO` / 拼多多 → **Apple Pay**（算合资格移动支付）；其余（Alipay、Tenpay、其他商户）→ **其他无卡**。
+- **Pulse 特别奖赏 2.6%**：每月 Apple Pay 先满 ¥3,000（达标那笔不计），之后交易才计 2.6%，月上限 100 RC。
+- **最红签账奖赏 - 中国内地 3%**：当月内地签账满 ¥1,200 后，餐饮交易计 3%，月上限 80 RC。
+- **最红自主奖赏 5X（赏世界 2.4%）**：全年首 HK$100,000 合资格签账；只看得到邮件里的无卡部分，按约 1.08 折算港币估算。
+- 规则写在 `hsbc/check.py` 顶部常量里，活动条款变了改常量即可。
+
+**日报里长这样**
+- `2027-01 已记 5 笔共 ¥1,234.56（餐饮 ¥600.00 · Apple Pay ¥300.00 · 其他无卡 ¥334.56）`
+- `Pulse 特别奖赏 2.6%：Apple Pay 已 ¥300.00 / 门槛 ¥3,000，还差 ¥2,700.00`
+- `最红内地餐饮 3%：内地签账 ¥1,234.56 已过 ¥1,200 门槛 ✅，餐饮 ¥600.00 已赚 18 RC；距 80 RC 上限还可刷餐饮 ¥2,066.67`
+- `最红自主 5X：全年邮件可见 ¥1,234.56（约 HK$1,333），距 HK$100,000 还差约 HK$98,667（仅无卡部分，不含线下）`
+
+**工作方式**
+- 每天每次运行都读一次邮箱（只搜本月 1 日前 2 天以来的邮件，很快），结果写入 `docs/data/hsbc.json`；如果某天失败，日报会提示「N 天没刷新」。
+- 只按**交易日期**归月（邮件里的 `31 Dec` 自动补年份，跨年不串月）；只统计人民币 CNY 交易。
+- **隐私**：公开数据文件只存按月 / 按类别的汇总金额与进度，不存单笔流水、原文商户名、完整卡号。要逐笔看流水，本机跑 `python hsbc/check.py --list`（只打印在终端）。
+
 ### Epic 每周免费游戏（已内置，可选开启）
 
 实现参考 `Revadike/epicgames-freebies-claimer` V2.0.0（MIT），源码在 `epic/`，工作流 `.github/workflows/epic.yml`。走 Epic 官方启动器的登录（PKCE + DPoP）与 `quickPurchase` 接口，不打开网页结账，**不需要验证码识别、不需要 GLM Key、不需要关闭两步验证**。
@@ -265,9 +288,11 @@ zeekr-checkin/
 │   ├─ dxrisk.py                   顶象设备指纹签发（纯标准库）
 │   └─ run.py                      龙湖引擎入口（写 docs/data/longhu.json）
 ├─ asia_miles/check.py             亚洲万里通里数到期检测（只读网易邮箱里的国泰账户概要邮件）
+├─ hna_miles/check.py              海航金鹏消费积分检查（每 10 天读一次邮箱对账单）
+├─ hsbc/check.py                   汇丰 Pulse 刷卡流水与返现进度（每日读邮箱交易通知）
 ├─ docs/                           GitHub Pages 静态面板
 │   ├─ index.html style.css app.js
-│   └─ data/                       引擎自动写入（summary.json、records/、longhu.json、asia_miles.json）
+│   └─ data/                       引擎自动写入（summary.json、records/、longhu.json、asia_miles.json、hna_miles.json、hsbc.json）
 ├─ tests/test_offline.py           离线自测（不联网）：python tests/test_offline.py
 └─ NOTICE.md LICENSE               开源来源与声明
 ```
