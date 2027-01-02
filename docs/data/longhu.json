@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-02 22:53",
+ "updated_at": "2027-01-02 23:01",
  "day": "2027-01-02",
  "accounts": [
   {
@@ -25,10 +25,10 @@
      "reward": 10,
      "growth_value": 4511,
      "balance": 39.0,
-     "updated_at": "2027-01-02 22:53"
+     "updated_at": "2027-01-02 23:01"
     }
    ],
-   "name": "龙湖会员 180****2669",
+   "name": "龙湖会员",
    "growth_value": 4511,
    "level_name": "V4",
    "balance": 39.0,
@@ -37,8 +37,8 @@
    "token_exp": "2027-02-01",
    "token_days_left": 30,
    "token_note": "",
-   "error": "",
-   "updated_at": "2027-01-02 22:53",
+   "error": "资料查询失败：<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body bgcolor=\"white\">\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n<!-- a padding to disable MSIE and",
+   "updated_at": "2027-01-02 23:01",
    "today": {
     "day": "2027-01-02",
     "mini": {
