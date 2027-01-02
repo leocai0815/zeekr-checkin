@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-02 21:07",
+ "updated_at": "2027-01-02 21:40",
  "day": "2027-01-02",
  "accounts": [
   {
@@ -25,7 +25,7 @@
      "reward": 10,
      "growth_value": 4511,
      "balance": 39.0,
-     "updated_at": "2027-01-02 21:07"
+     "updated_at": "2027-01-02 21:40"
     }
    ],
    "name": "龙湖会员 180****2669",
@@ -38,7 +38,7 @@
    "token_days_left": 30,
    "token_note": "",
    "error": "",
-   "updated_at": "2027-01-02 21:07",
+   "updated_at": "2027-01-02 21:40",
    "today": {
     "day": "2027-01-02",
     "mini": {
