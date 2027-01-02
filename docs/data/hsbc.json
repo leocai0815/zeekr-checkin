@@ -1,11 +1,13 @@
 {
-  "updated_at": "2027-01-02 21:46:24",
-  "checked_at": "2027-01-02 21:46:24",
+  "updated_at": "2027-01-02 22:00:42",
+  "checked_at": "2027-01-02 22:00:42",
   "source": "mail",
   "card_last4": "1235",
   "month": "2027-01",
   "count": 0,
   "total": 0.0,
+  "eligible_total": 0.0,
+  "ewallet_total": 0.0,
   "categories": {
     "dining": {
       "amount": 0.0,
@@ -23,11 +25,13 @@
   "months": {
     "2027-01": {
       "count": 0,
-      "total": 0.0
+      "total": 0.0,
+      "eligible": 0.0
     }
   },
   "progress": {
     "rules": {
+      "base_reward_rate": 0.004,
       "pulse_mobile_target": 3000.0,
       "pulse_mobile_rate": 0.026,
       "pulse_mobile_cap_rc": 100.0,
@@ -35,11 +39,18 @@
       "inland_dining_rate": 0.03,
       "inland_dining_cap_rc": 80.0,
       "annual_5x_cap_hkd": 100000.0,
-      "annual_5x_rate": 0.024,
+      "annual_5x_rate": 0.02,
       "cny_to_hkd": 1.08
     },
+    "base_reward": {
+      "rate": 0.004,
+      "spend": 0,
+      "eligible_spend": 0,
+      "earned_rc": 0.0
+    },
     "pulse_mobile": {
-      "spent": 0.0,
+      "spent": 0,
+      "eligible_spent": 0,
       "qualified": false,
       "remaining": 3000.0,
       "earned_rc": 0.0,
@@ -50,8 +61,9 @@
       "cap_reward_spend": 3846.15
     },
     "inland_dining": {
-      "inland_spent": 0.0,
-      "dining_spent": 0.0,
+      "inland_spent": 0,
+      "ewallet_spent": 0,
+      "dining_spent": 0,
       "qualified": false,
       "remaining": 1200.0,
       "earned_rc": 0.0,
@@ -66,7 +78,9 @@
       "spent_hkd": 0.0,
       "cap_hkd": 100000.0,
       "remaining_hkd": 100000.0,
-      "earned_rc": 0.0
-    }
+      "earned_rc": 0.0,
+      "cap_rc": 2000.0
+    },
+    "month_total_rc": 0.0
   }
 }

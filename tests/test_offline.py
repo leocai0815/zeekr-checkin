@@ -504,8 +504,12 @@ class HsbcTest(unittest.TestCase):
         self.assertEqual(hc.classify_tags("MEITUAN"), ["dining", "applepay"])
         self.assertEqual(hc.classify_tags("美团"), ["dining", "applepay"])
         self.assertEqual(hc.classify_tags("PINDUODUO PLATFORM"), ["applepay"])
-        self.assertEqual(hc.classify_tags("Alipay"), ["other"])
-        self.assertEqual(hc.classify_tags("Tenpay Technology Co"), ["other"])
+        # 电子钱包按条款不计入返现
+        self.assertEqual(hc.classify_tags("Alipay"), ["other", "ewallet"])
+        self.assertEqual(hc.classify_tags("Tenpay Technology Co"), ["other", "ewallet"])
+        self.assertEqual(hc.classify_tags("WeChat Pay"), ["other", "ewallet"])
+        self.assertTrue(hc.is_ewallet({"merchant": "Alipay", "tags": ["other"]}))
+        self.assertFalse(hc.is_ewallet({"merchant": "MEITUAN", "tags": ["dining", "applepay"]}))
         # 只有旧 category 字段的交易也能读
         self.assertEqual(hc.tx_tags({"category": "dining"}), ["dining"])
         # 12 月 31 日的交易，邮件 1 月 1 日才到 → 仍算上一年
@@ -539,11 +543,15 @@ class HsbcTest(unittest.TestCase):
         from hsbc import check as hc
 
         txs = self._txs()
-        months = {"2026-12": {"count": 1, "total": 1000.0}, "2027-01": {"count": 6, "total": 5600.0}}
+        months = {
+            "2026-12": {"count": 1, "total": 1000.0},
+            "2027-01": {"count": 6, "total": 5600.0, "eligible": 4800.0},
+        }
         prog = hc.compute_progress(txs, "2027-01", months)
         pm = prog["pulse_mobile"]
         self.assertTrue(pm["qualified"])
         self.assertEqual(pm["spent"], 4800.0)  # Apple Pay 本月合计（两笔美团 + 三笔拼多多）
+        self.assertEqual(pm["eligible_spent"], 4800.0)  # 合资格签账（剔除支付宝 800）
         self.assertEqual(pm["earned_rc"], 20.8)  # 达标后美团 300 + 拼多多 500，各 2.6%
         self.assertEqual(pm["remaining"], 0.0)
         self.assertEqual(pm["remaining_to_cap"], round((100 - 20.8) / 0.026, 2))
@@ -554,18 +562,27 @@ class HsbcTest(unittest.TestCase):
 
         din = prog["inland_dining"]
         self.assertTrue(din["qualified"])
-        self.assertEqual(din["inland_spent"], 5600.0)
+        self.assertEqual(din["inland_spent"], 4800.0)  # 电子钱包 800 不计入门槛
+        self.assertEqual(din["ewallet_spent"], 800.0)
         self.assertEqual(din["dining_spent"], 800.0)
-        self.assertEqual(din["earned_rc"], 9.0)  # 达标那笔餐饮(500)不计，之后 300 × 3%
-        self.assertEqual(din["remaining_dining_to_cap"], round((80 - 9) / 0.03, 2))
+        # 条款是「当月合资格签账满 1,200 后，当中的合资格餐饮签账享 3%」→ 当月全部餐饮都计
+        self.assertEqual(din["earned_rc"], 24.0)  # 800 × 3%
+        self.assertEqual(din["remaining_dining_to_cap"], round((80 - 24) / 0.03, 2))
         self.assertEqual(din["cap_reward_spend"], round(80 / hc.INLAND_DINING_RATE, 2))
-        self.assertEqual(din["spend_to_cap"], round((80 - 9) / 0.03, 2))
-        self.assertEqual(din["cap_total_spend"], round(5600.0 + (80 - 9) / 0.03, 2))
+        self.assertEqual(din["spend_to_cap"], round((80 - 24) / 0.03, 2))
+        self.assertEqual(din["cap_total_spend"], round(4800.0 + (80 - 24) / 0.03, 2))
+
+        # 基础奖赏 0.4%：全部 CNY 签账（含电子钱包）5,600 × 0.4% = 22.4
+        self.assertEqual(prog["base_reward"]["spend"], 5600.0)
+        self.assertEqual(prog["base_reward"]["earned_rc"], 22.4)
+        self.assertEqual(prog["month_total_rc"], 67.2)  # 22.4 + 20.8 + 24
 
         an = prog["annual_5x"]
-        self.assertEqual(an["spent_cny"], 6600.0)
-        self.assertEqual(an["spent_hkd"], round(6600.0 * hc.CNY_TO_HKD, 0))
-        self.assertEqual(an["remaining_hkd"], round(hc.ANNUAL_5X_CAP_HKD - 6600.0 * hc.CNY_TO_HKD, 0))
+        self.assertEqual(an["spent_cny"], 5800.0)  # 2026-12 旧数据按 total 1000 + 本月 eligible 4800
+        self.assertEqual(an["spent_hkd"], round(5800.0 * hc.CNY_TO_HKD, 0))
+        self.assertEqual(an["remaining_hkd"], round(hc.ANNUAL_5X_CAP_HKD - 5800.0 * hc.CNY_TO_HKD, 0))
+        self.assertEqual(an["earned_rc"], round(5800.0 * hc.CNY_TO_HKD * hc.ANNUAL_5X_RATE, 2))
+        self.assertEqual(an["cap_rc"], 2000.0)  # 100,000 × 2%
 
         # 都没达标时：剩余额度 = 门槛 - 已刷
         only = hc.compute_progress(
@@ -596,6 +613,37 @@ class HsbcTest(unittest.TestCase):
         )
         self.assertEqual(only["inland_dining"]["earned_rc"], 0.0)
 
+        # 电子钱包不算合资格签账：美团 500 + 支付宝 800 不满 1,200，不达标
+        ewallet_only = hc.compute_progress(
+            [
+                {"date": "2027-01-01", "merchant": "MEITUAN", "tags": ["dining", "applepay"],
+                 "currency": "CNY", "amount": 500.0, "mail_ts": 1, "uid": 1},
+                {"date": "2027-01-02", "merchant": "Alipay", "tags": ["other", "ewallet"],
+                 "currency": "CNY", "amount": 800.0, "mail_ts": 2, "uid": 2},
+            ],
+            "2027-01", {},
+        )
+        self.assertFalse(ewallet_only["inland_dining"]["qualified"])
+        self.assertEqual(ewallet_only["inland_dining"]["inland_spent"], 500.0)
+        self.assertEqual(ewallet_only["inland_dining"]["remaining"], 700.0)
+        self.assertEqual(ewallet_only["inland_dining"]["earned_rc"], 0.0)
+        self.assertEqual(ewallet_only["pulse_mobile"]["eligible_spent"], 500.0)
+        self.assertEqual(ewallet_only["pulse_mobile"]["remaining"], 2500.0)
+
+        # 餐饮 3% 是「当月达标后、当月合资格餐饮都计」：先餐饮 500 后其他达标 800 → 餐饮 500 计 3% = 15
+        retro = hc.compute_progress(
+            [
+                {"date": "2027-01-01", "merchant": "MEITUAN", "tags": ["dining", "applepay"],
+                 "currency": "CNY", "amount": 500.0, "mail_ts": 1, "uid": 1},
+                {"date": "2027-01-02", "merchant": "HZSCZJ", "tags": ["other"],
+                 "currency": "CNY", "amount": 800.0, "mail_ts": 2, "uid": 2},
+            ],
+            "2027-01", {},
+        )
+        self.assertTrue(retro["inland_dining"]["qualified"])
+        self.assertEqual(retro["inland_dining"]["dining_spent"], 500.0)
+        self.assertEqual(retro["inland_dining"]["earned_rc"], 15.0)
+
         # 外币交易不计入人民币汇总
         usd = hc.compute_progress(
             [{"date": "2027-01-01", "merchant": "MEITUAN", "category": "dining", "currency": "USD",
@@ -619,8 +667,10 @@ class HsbcTest(unittest.TestCase):
         self.assertEqual(doc["categories"]["applepay"], {"amount": 4800.0, "count": 5})  # 含两笔美团
         self.assertEqual(doc["categories"]["other"], {"amount": 800.0, "count": 1})
         self.assertEqual(doc["card_last4"], "1235")
+        self.assertEqual(doc["eligible_total"], 4800.0)
+        self.assertEqual(doc["ewallet_total"], 800.0)
         self.assertEqual(doc["months"]["2026-12"], {"count": 2, "total": 1000.0})
-        self.assertEqual(doc["months"]["2027-01"], {"count": 6, "total": 5600.0})
+        self.assertEqual(doc["months"]["2027-01"], {"count": 6, "total": 5600.0, "eligible": 4800.0})
         self.assertEqual(doc["source"], "mail")
         # 公开文档不能出现单笔交易/原文商户名/完整卡号
         blob = json.dumps(doc, ensure_ascii=False)
@@ -636,15 +686,20 @@ class HsbcTest(unittest.TestCase):
             self.assertIn("餐饮 ¥800.00", text)
             self.assertIn("Apple Pay ¥4,800.00", text)
             self.assertIn("美团两边都算", text)
-            self.assertIn("已满 ¥3,000 门槛", text)
-            self.assertIn("已过 ¥1,200 门槛", text)
+            self.assertIn("合资格签账 ¥4,800.00（已剔除电子钱包 ¥800.00", text)
+            self.assertIn("基础奖赏 0.4%：约 22.4 RC", text)
+            self.assertIn("已过 ¥3,000 门槛 ✅", text)
+            self.assertIn("已过 ¥1,200 门槛 ✅", text)
             self.assertIn("已赚 20.8 RC", text)
-            self.assertIn("已赚 9 RC", text)
+            self.assertIn("已赚 24 RC", text)  # 800 × 3%（达标后当月餐饮全计）
             # 按每月上限倒算刷卡上限与剩余
-            self.assertIn("月上限 100 RC 倒算共需刷 Apple Pay ¥7,846.15", text)
-            self.assertIn("还可刷 ¥3,046.15", text)
-            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67", text)
-            self.assertIn("还可刷餐饮 ¥2,366.67", text)
+            self.assertIn("月上限 100 RC 倒算共需合资格签账 ¥7,846.15", text)
+            self.assertIn("达标后还可刷 Apple Pay ¥3,046.15", text)
+            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67，还可刷餐饮 ¥1,866.67", text)
+            self.assertIn("最红自主 5X（赏世界 2%）", text)
+            self.assertIn("已赚 125.28 RC / 上限 2,000 RC", text)
+            self.assertIn("本月预计返现约 67.2 RC（基础 22.4 + 特别奖赏 20.8 + 餐饮 24；年度 5X 另计）", text)
+            self.assertIn("注意：三项优惠都须先在 Reward+ 登记", text)
             self.assertNotIn("⚠️", text)
 
             # 还没达标时的摘要：给出「还差多少」
@@ -661,10 +716,11 @@ class HsbcTest(unittest.TestCase):
             )
             hc.save_doc(d, early)
             text = "\n".join(hc.digest_lines(d, "2027-01-03"))
-            self.assertIn("还差 ¥2,000.00", text)  # Apple Pay 已 1000，门槛 3000
-            self.assertIn("还差 ¥50.00", text)     # 内地签账已 1150，门槛 1200
-            self.assertIn("月上限 100 RC 倒算共需刷 Apple Pay ¥6,846.15，还需 ¥5,846.15", text)
-            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67，合计还需刷 ¥2,716.67", text)
+            self.assertIn("还差 ¥2,000.00", text)  # 合资格签账已 1000，门槛 3000
+            self.assertIn("还差 ¥200.00", text)    # 合资格签账已 1000（支付宝 150 不计），门槛 1200
+            self.assertIn("月上限 100 RC 倒算共需合资格签账 ¥6,846.15，还需 ¥5,846.15", text)
+            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67，合计还需刷 ¥2,866.67", text)
+            self.assertIn("本月预计返现约 4.6 RC（基础 4.6 + 特别奖赏 0 + 餐饮 0；年度 5X 另计）", text)
             self.assertNotIn("⚠️", text)
 
             # 跨月没刷新：提示数据停在旧月份

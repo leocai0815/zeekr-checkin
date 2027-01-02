@@ -12,15 +12,23 @@
   NETEASE_EMAIL       网易邮箱地址
   NETEASE_AUTH_CODE   网易邮箱 IMAP 授权码（不是登录密码）
 
-口径（来自 2027 年 Reward+ Pulse 活动摘要，金额单位人民币元）：
+口径（按汇丰香港官方条款原文，2027 年 1–6 月；金额单位人民币元）：
   - 邮件里的交易全部是「无卡交易（card-not-present）」；按用户口径再打标签（可多标签）：
-      商户含 MEITUAN / 美团          → dining + applepay（既算餐饮，也算 Apple Pay 合资格移动支付）
-      商户含 PINDUODUO / 拼多多      → applepay（Apple Pay 合资格移动支付）
-      其余（Alipay/Tenpay/其他商户） → other（其他无卡，不计入上述两项加码）
+      商户含 MEITUAN / 美团          → dining + applepay（餐饮，且算 Apple Pay 流动电话付款）
+      商户含 PINDUODUO / 拼多多      → applepay（Apple Pay 流动电话付款）
+      商户含 Alipay / Tenpay / 微信等→ other + ewallet（电子钱包，按条款不计返现）
+      其余商户                        → other（其他无卡）
     注意：餐饮与 Apple Pay 两类的金额因此会重叠（美团两边都算），分类合计可大于总流水。
-  - Pulse 特别奖赏 2.6%：每月合资格移动支付先满 ¥3,000，达标那笔不计，之后交易才计 2.6%，每月上限 100 RC。
-  - 最红签账奖赏-中国内地 3%：当月内地签账满 ¥1,200 后，合资格餐饮交易计 3%，每月上限 80 RC。
-  - 最红自主奖赏 5X（赏世界 2.4%）：全年首 HK$100,000 合资格签账；本工具只看到邮件里的无卡部分，按约 1.08 折算港币估算。
+  - 基础奖赏 0.4%：人民币签账每满 ¥250 得 $1「奖赏钱」（¥250 × 0.4% = $1），所有 CNY 签账估算。
+  - Pulse 特别奖赏 2.6%：当月累积合资格签账（不含电子钱包）满 ¥3,000 后，其后以二维码付款或
+    流动电话付款（Apple Pay / Google Pay / Samsung Pay）在内地及澳门做的合资格签账才额外 2.6%，
+    每月上限 100 RC（= 计奖消费 ¥3,846.15）；须先在 Reward+ 登记。
+  - 最红签账奖赏-中国内地 3%：当月内地合资格签账（不含电子钱包，¥1 = HK$1）满 ¥1,200 后，
+    当月合资格餐饮签账（美团；按商户编号认定，宴会/酒店专柜等不计）额外 3%，每月上限 80 RC
+    （= 餐饮消费 ¥2,666.67）；须先在 Reward+ 登记。
+  - 最红自主奖赏 5X（赏世界）额外 2%：先登记并选「赏世界」，全年首 HK$100,000 合资格签账
+    （不含电子钱包）额外 5 倍 = 2%，全年上限 2,000 RC；本工具只看无卡部分，按约 1.08 折算港币估算。
+  - 叠加：三项额外奖赏都在基础奖赏之上另计，不包含基本奖赏（理论单笔最高 0.4%+2%+3%+2.6%=8%）。
 
 说明：
   - 全程只读（IMAP readonly + BODY.PEEK），不会把邮件标为已读，也不会修改或删除邮件。
@@ -51,16 +59,17 @@ SCAN_FOLDERS = ("INBOX", "订阅邮件", "广告邮件", "垃圾邮件")
 FROM_HINTS = ("hsbc_cnp", "hsbc.cnp")
 SUBJECT_HINTS = ("credit card transaction notification", "信用卡交易通知", "信用卡交易通知")
 
-# 活动规则（2027 上半年，来源：Reward+ 活动摘要；官方条款更新时改这里即可）
-PULSE_MOBILE_TARGET = 3000.0     # 每月合资格移动支付门槛（元）
-PULSE_MOBILE_RATE = 0.026        # 超出部分 2.6%
-PULSE_MOBILE_CAP_RC = 100.0      # 每月上限 100 RC
-INLAND_DINING_TARGET = 1200.0    # 当月内地签账门槛（元）
-INLAND_DINING_RATE = 0.03        # 达标后餐饮额外 3%
-INLAND_DINING_CAP_RC = 80.0      # 每月上限 80 RC
-ANNUAL_5X_CAP_HKD = 100000.0     # 年度首 HK$100,000 合资格签账
-ANNUAL_5X_RATE = 0.024           # 2.4%
-CNY_TO_HKD = 1.08                # 粗估汇率（人民币 → 港币），实际以汇丰入账汇率为准
+# 活动规则（按汇丰香港 2027 年 1–6 月官方条款原文；条款更新时改这里即可）
+BASE_REWARD_RATE = 0.004        # 基础奖赏：每 ¥250 得 $1，即 0.4%
+PULSE_MOBILE_TARGET = 3000.0    # 每月合资格签账门槛（元，全类别，不含电子钱包）
+PULSE_MOBILE_RATE = 0.026       # 达标后 Apple Pay / 扫码额外 2.6%
+PULSE_MOBILE_CAP_RC = 100.0     # 每月上限 100 RC
+INLAND_DINING_TARGET = 1200.0   # 当月内地合资格签账门槛（元，¥1 = HK$1）
+INLAND_DINING_RATE = 0.03       # 达标后当月合资格餐饮额外 3%
+INLAND_DINING_CAP_RC = 80.0     # 每月上限 80 RC
+ANNUAL_5X_CAP_HKD = 100000.0    # 年度首 HK$100,000 合资格签账
+ANNUAL_5X_RATE = 0.02           # 额外 5 倍 × 基础 0.4% = 2%，全年上限 2,000 RC
+CNY_TO_HKD = 1.08               # 粗估汇率（人民币 → 港币），实际以汇丰入账汇率为准
 
 # 交易分类：按用户口径归类（只影响统计与活动进度，不改邮件）
 CATEGORIES = ("dining", "applepay", "other")
@@ -74,6 +83,8 @@ MERCHANT_TAGS = (
     ("dining", ("meituan", "美团")),
     ("applepay", ("pinduoduo", "拼多多", "meituan", "美团")),
 )
+# 电子钱包：按条款不计入特别奖赏 / 餐饮 / 5X 的合资格签账
+EWALLET_HINTS = ("alipay", "支付宝", "tenpay", "财付通", "微信", "wechat", "payme")
 
 MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTH_NUM = {m.lower(): i + 1 for i, m in enumerate(MONTH_ABBR)}
@@ -240,8 +251,10 @@ def parse_tx_text(text):
 
 
 def classify_tags(merchant):
-    """按用户口径打标签（可多标签）：美团=餐饮+Apple Pay，拼多多=Apple Pay，其余=其他无卡。"""
+    """按用户口径打标签（可多标签）：美团=餐饮+Apple Pay，拼多多=Apple Pay，电子钱包=other+ewallet，其余=other。"""
     low = (merchant or "").lower()
+    if any(h in low for h in EWALLET_HINTS):
+        return ["other", "ewallet"]
     tags = [tag for tag, hints in MERCHANT_TAGS if any(h in low for h in hints)]
     return tags or ["other"]
 
@@ -253,6 +266,14 @@ def tx_tags(tx):
         return [str(x) for x in tags]
     cat = tx.get("category")
     return [cat] if cat else ["other"]
+
+
+def is_ewallet(tx):
+    """是否电子钱包交易（支付宝 / 微信 / 财付通 / PayMe 等）。"""
+    if "ewallet" in tx_tags(tx):
+        return True
+    low = (tx.get("merchant") or "").lower()
+    return any(h in low for h in EWALLET_HINTS)
 
 
 def resolve_tx_date(month, day, mail_dt):
@@ -476,51 +497,75 @@ def _empty_cats():
 
 
 def summarize_month(txs, month):
-    """统计某个月（YYYY-MM）按类别的笔数与金额（只统计 CNY）。"""
+    """统计某个月（YYYY-MM）按类别的笔数与金额（只统计 CNY），并区分合资格 / 电子钱包金额。"""
     cats = _empty_cats()
     count = 0
     total = 0.0
+    eligible = 0.0
+    ewallet = 0.0
     for t in txs:
         if t.get("date", "")[:7] != month or t.get("currency") != "CNY":
             continue
+        amt = float(t.get("amount") or 0)
         for tag in tx_tags(t):
             if tag not in cats:
-                continue
-            amt = float(t.get("amount") or 0)
+                continue  # ewallet 等辅助标签不计入分类金额
             cats[tag]["amount"] = round(cats[tag]["amount"] + amt, 2)
             cats[tag]["count"] += 1
-        amt = float(t.get("amount") or 0)
         count += 1
         total += amt
-    return {"count": count, "total": round(total, 2), "categories": cats}
+        if is_ewallet(t):
+            ewallet += amt
+        else:
+            eligible += amt
+    return {
+        "count": count,
+        "total": round(total, 2),
+        "eligible": round(eligible, 2),
+        "ewallet": round(ewallet, 2),
+        "categories": cats,
+    }
 
 
 def compute_progress(txs, month, months):
-    """按时间顺序模拟三条活动的累计与返现（元 → RC）。
+    """按官方条款模拟本月基础/额外奖赏与月度上限倒算（金额人民币元，返现单位 RC）。
 
-    规则细节：
-      - Pulse 特别奖赏：Apple Pay 累计先满 ¥3,000；「达标那笔」不计 2.6%，之后交易才计，月上限 100 RC。
-      - 内地餐饮 3%：当月内地签账（所有 CNY 交易）满 ¥1,200；达标后的餐饮（美团）交易计 3%，月上限 80 RC。
-      - 最红自主 5X：年度合资格签账首 HK$100,000 计 2.4%；这里只能看到邮件里的无卡部分。
+    规则：
+      - 基础奖赏 0.4%：全部 CNY 签账 × 0.4%（每 ¥250 得 $1；估算，实际按汇丰入账）。
+      - Pulse 特别奖赏 2.6%：当月合资格签账（不含电子钱包）累计满 ¥3,000 后，其后 Apple Pay
+        交易才计额外 2.6%（达标那笔不计），每月上限 100 RC。
+      - 最红内地餐饮 3%：当月内地合资格签账（不含电子钱包）满 ¥1,200 后，当月全部合资格餐饮
+        （美团）计额外 3%，每月上限 80 RC。
+      - 最红自主 5X（赏世界）2%：全年合资格签账首 HK$100,000 额外 2%，全年上限 2,000 RC。
+      - 电子钱包（Alipay / WeChat Pay / Tenpay / PayMe 等）按条款不计入三项额外奖赏。
     """
     month_txs = [t for t in txs if t.get("date", "")[:7] == month and t.get("currency") == "CNY"]
     month_txs = sorted(month_txs, key=lambda t: (t["date"], t.get("mail_ts") or 0, t.get("uid") or 0))
 
-    # --- Pulse 特别奖赏（Apple Pay：拼多多 + 美团） ---
-    mobile_spent = 0.0     # 本月 Apple Pay 合计（含达标后的交易）
-    threshold_cum = 0.0    # 达标前累计（判断门槛是否达到）
+    total_cny = sum(float(t.get("amount") or 0) for t in month_txs)
+    eligible_spent = sum(float(t.get("amount") or 0) for t in month_txs if not is_ewallet(t))
+    base_rc = total_cny * BASE_REWARD_RATE
+
+    # --- Pulse 特别奖赏（门槛=当月合资格签账；返现=达标后的 Apple Pay） ---
+    mobile_spent = sum(
+        float(t.get("amount") or 0)
+        for t in month_txs
+        if "applepay" in tx_tags(t) and not is_ewallet(t)
+    )
+    threshold_cum = 0.0
     mobile_qualified = False
     mobile_rc = 0.0
     for t in month_txs:
-        if "applepay" not in tx_tags(t):
+        if is_ewallet(t):
             continue
         amt = float(t.get("amount") or 0)
-        mobile_spent += amt
         if not mobile_qualified:
             threshold_cum += amt
             if threshold_cum >= PULSE_MOBILE_TARGET - 1e-9:
                 mobile_qualified = True
-            continue  # 达标那笔不计额外 2.6%
+            continue  # 使累计达标的这一笔不计 2.6%
+        if "applepay" not in tx_tags(t):
+            continue
         room = PULSE_MOBILE_CAP_RC - mobile_rc
         if room > 0:
             mobile_rc += min(room, amt * PULSE_MOBILE_RATE)
@@ -529,50 +574,44 @@ def compute_progress(txs, month, months):
         mobile_to_cap = max(0.0, (PULSE_MOBILE_CAP_RC - mobile_rc) / PULSE_MOBILE_RATE)
         mobile_spend_to_cap = mobile_to_cap
     else:
-        mobile_remaining = max(0.0, PULSE_MOBILE_TARGET - mobile_spent)
+        mobile_remaining = max(0.0, PULSE_MOBILE_TARGET - eligible_spent)
         mobile_to_cap = None
-        # 还没过门槛：先补门槛差额，再刷满 2.6% 对应的月上限金额
+        # 还没过门槛：先补合资格签账差额，达标后再刷满 2.6% 对应的月上限 Apple Pay 金额
         mobile_spend_to_cap = mobile_remaining + PULSE_MOBILE_CAP_RC / PULSE_MOBILE_RATE
 
-    # --- 最红签账奖赏-中国内地（餐饮 3%） ---
-    inland_spent = 0.0
-    dining_spent = 0.0
-    dining_qualified = False
-    dining_rc = 0.0
-    for t in month_txs:
-        amt = float(t.get("amount") or 0)
-        is_dining = "dining" in tx_tags(t)
-        if is_dining:
-            dining_spent += amt
-        if is_dining and dining_qualified:
-            room = INLAND_DINING_CAP_RC - dining_rc
-            if room > 0:
-                dining_rc += min(room, amt * INLAND_DINING_RATE)
-        inland_spent += amt
-        if not dining_qualified and inland_spent >= INLAND_DINING_TARGET - 1e-9:
-            dining_qualified = True
+    # --- 最红签账奖赏-中国内地（餐饮 3%）：达标后当月全部合资格餐饮都计（条款「当中的」） ---
+    dining_spent = sum(
+        float(t.get("amount") or 0)
+        for t in month_txs
+        if "dining" in tx_tags(t) and not is_ewallet(t)
+    )
+    dining_qualified = eligible_spent >= INLAND_DINING_TARGET - 1e-9
     if dining_qualified:
         dining_remaining = 0.0
+        dining_rc = min(INLAND_DINING_CAP_RC, dining_spent * INLAND_DINING_RATE)
         dining_to_cap = max(0.0, (INLAND_DINING_CAP_RC - dining_rc) / INLAND_DINING_RATE)
         dining_spend_to_cap = dining_to_cap
     else:
-        dining_remaining = max(0.0, INLAND_DINING_TARGET - inland_spent)
+        dining_remaining = max(0.0, INLAND_DINING_TARGET - eligible_spent)
+        dining_rc = 0.0
         dining_to_cap = None
-        # 还没过门槛：先补门槛差额（任意内地签账），达标后再刷满 3% 对应的月上限餐饮
+        # 还没过门槛：先补合资格签账差额（任意），达标后再刷满 3% 对应的月上限餐饮
         dining_spend_to_cap = dining_remaining + INLAND_DINING_CAP_RC / INLAND_DINING_RATE
 
-    # --- 最红自主奖赏 5X（年度首 HK$100,000） ---
+    # --- 最红自主奖赏 5X（年度首 HK$100,000，合资格签账不含电子钱包） ---
     annual_cny = 0.0
     for m, info in (months or {}).items():
         try:
-            annual_cny += float(info.get("total") or 0)
+            annual_cny += float(info.get("eligible", info.get("total")) or 0)
         except (TypeError, ValueError, AttributeError):
             continue
     annual_hkd = annual_cny * CNY_TO_HKD
     annual_remaining = max(0.0, ANNUAL_5X_CAP_HKD - annual_hkd)
+    annual_rc = min(annual_hkd, ANNUAL_5X_CAP_HKD) * ANNUAL_5X_RATE
 
     return {
         "rules": {
+            "base_reward_rate": BASE_REWARD_RATE,
             "pulse_mobile_target": PULSE_MOBILE_TARGET,
             "pulse_mobile_rate": PULSE_MOBILE_RATE,
             "pulse_mobile_cap_rc": PULSE_MOBILE_CAP_RC,
@@ -583,19 +622,27 @@ def compute_progress(txs, month, months):
             "annual_5x_rate": ANNUAL_5X_RATE,
             "cny_to_hkd": CNY_TO_HKD,
         },
+        "base_reward": {
+            "rate": BASE_REWARD_RATE,
+            "spend": round(total_cny, 2),
+            "eligible_spend": round(eligible_spent, 2),
+            "earned_rc": round(base_rc, 2),
+        },
         "pulse_mobile": {
             "spent": round(mobile_spent, 2),
+            "eligible_spent": round(eligible_spent, 2),
             "qualified": bool(mobile_qualified),
             "remaining": round(mobile_remaining, 2),
             "earned_rc": round(mobile_rc, 2),
             "cap_rc": PULSE_MOBILE_CAP_RC,
             "remaining_to_cap": round(mobile_to_cap, 2) if mobile_to_cap is not None else None,
             "spend_to_cap": round(mobile_spend_to_cap, 2),
-            "cap_total_spend": round(mobile_spent + mobile_spend_to_cap, 2),
+            "cap_total_spend": round(eligible_spent + mobile_spend_to_cap, 2),
             "cap_reward_spend": round(PULSE_MOBILE_CAP_RC / PULSE_MOBILE_RATE, 2),
         },
         "inland_dining": {
-            "inland_spent": round(inland_spent, 2),
+            "inland_spent": round(eligible_spent, 2),
+            "ewallet_spent": round(total_cny - eligible_spent, 2),
             "dining_spent": round(dining_spent, 2),
             "qualified": bool(dining_qualified),
             "remaining": round(dining_remaining, 2),
@@ -603,7 +650,7 @@ def compute_progress(txs, month, months):
             "cap_rc": INLAND_DINING_CAP_RC,
             "remaining_dining_to_cap": round(dining_to_cap, 2) if dining_to_cap is not None else None,
             "spend_to_cap": round(dining_spend_to_cap, 2),
-            "cap_total_spend": round(inland_spent + dining_spend_to_cap, 2),
+            "cap_total_spend": round(eligible_spent + dining_spend_to_cap, 2),
             "cap_reward_spend": round(INLAND_DINING_CAP_RC / INLAND_DINING_RATE, 2),
         },
         "annual_5x": {
@@ -611,8 +658,10 @@ def compute_progress(txs, month, months):
             "spent_hkd": round(annual_hkd, 0),
             "cap_hkd": ANNUAL_5X_CAP_HKD,
             "remaining_hkd": round(annual_remaining, 0),
-            "earned_rc": round(min(annual_hkd, ANNUAL_5X_CAP_HKD) * ANNUAL_5X_RATE, 2),
+            "earned_rc": round(annual_rc, 2),
+            "cap_rc": round(ANNUAL_5X_CAP_HKD * ANNUAL_5X_RATE, 2),
         },
+        "month_total_rc": round(base_rc + mobile_rc + dining_rc, 2),
     }
 
 
@@ -626,8 +675,11 @@ def build_doc(txs, today=None, now=None, prev=None):
     months = {}
     for m, info in (prev.get("months") or {}).items():
         if isinstance(info, dict):
-            months[m] = {"count": int(info.get("count") or 0), "total": round(float(info.get("total") or 0), 2)}
-    months[month] = {"count": stats["count"], "total": stats["total"]}
+            entry = {"count": int(info.get("count") or 0), "total": round(float(info.get("total") or 0), 2)}
+            if "eligible" in info:
+                entry["eligible"] = round(float(info.get("eligible") or 0), 2)
+            months[m] = entry
+    months[month] = {"count": stats["count"], "total": stats["total"], "eligible": stats["eligible"]}
 
     cards = [t.get("card_last4") for t in txs if t.get("date", "")[:7] == month and t.get("card_last4")]
     if not cards:
@@ -642,6 +694,8 @@ def build_doc(txs, today=None, now=None, prev=None):
         "month": month,
         "count": stats["count"],
         "total": stats["total"],
+        "eligible_total": stats["eligible"],
+        "ewallet_total": stats["ewallet"],
         "categories": stats["categories"],
         "months": months,
         "progress": compute_progress(txs, month, months),
@@ -694,13 +748,36 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
         % (month or "-", int(doc.get("count") or 0), _fmt_money(doc.get("total") or 0),
            _fmt_money(c_dining), _fmt_money(c_apple), _fmt_money(c_other))
     )
+    eligible_total = doc.get("eligible_total")
+    ewallet_total = doc.get("ewallet_total") or 0
+    if eligible_total is None:
+        eligible_total = max(0.0, float(doc.get("total") or 0) - float(ewallet_total))
+    if float(ewallet_total) > 0:
+        lines.append(
+            "- 合资格签账 ¥%s（已剔除电子钱包 ¥%s，按条款不计入特别奖赏/餐饮/5X）"
+            % (_fmt_money(eligible_total), _fmt_money(ewallet_total))
+        )
+    base = prog.get("base_reward") or {}
+    base_spend = base.get("spend")
+    if base_spend is None:
+        base_spend = doc.get("total") or 0
+    base_rc = base.get("earned_rc")
+    if base_rc is None:
+        base_rc = float(base_spend) * (rs.get("base_reward_rate") or BASE_REWARD_RATE)
+    lines.append(
+        "- 基础奖赏 0.4%%：约 %s RC（¥%s × 0.4%%，每 ¥250 得 $1）"
+        % (_fmt_rc(base_rc), _fmt_money(base_spend))
+    )
 
     pm = prog.get("pulse_mobile") or {}
     pm_target = rs.get("pulse_mobile_target") or PULSE_MOBILE_TARGET
     pm_rate = rs.get("pulse_mobile_rate") or PULSE_MOBILE_RATE
     pm_cap = pm.get("cap_rc") or PULSE_MOBILE_CAP_RC
     if pm:
-        pm_spent = pm.get("spent") or 0
+        pm_eligible = pm.get("eligible_spent")
+        if pm_eligible is None:
+            pm_eligible = pm.get("spent") or 0
+        pm_apple = pm.get("spent") or 0
         pm_gap = pm.get("remaining") or 0
         pm_reward_spend = pm.get("cap_reward_spend")
         if pm_reward_spend is None:
@@ -711,23 +788,24 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
                 pm_to_cap = pm_gap + pm_reward_spend
             pm_total = pm.get("cap_total_spend")
             if pm_total is None:
-                pm_total = pm_spent + pm_to_cap
+                pm_total = round(pm_eligible + pm_to_cap, 2)
             lines.append(
-                "- Pulse 特别奖赏 2.6%%：Apple Pay 已 ¥%s / 门槛 ¥%s，还差 ¥%s；月上限 %s RC 倒算共需刷 Apple Pay ¥%s，还需 ¥%s（过门槛 ¥%s + 计奖 ¥%s）"
-                % (_fmt_money(pm_spent), _fmt_target(pm_target), _fmt_money(pm_gap),
-                   _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_to_cap),
+                "- Pulse 特别奖赏 2.6%%：本月合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中 Apple Pay ¥%s）；月上限 %s RC 倒算共需合资格签账 ¥%s，还需 ¥%s（过门槛 ¥%s + 达标后 Apple Pay ¥%s）"
+                % (_fmt_money(pm_eligible), _fmt_target(pm_target), _fmt_money(pm_gap),
+                   _fmt_money(pm_apple), _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_to_cap),
                    _fmt_money(pm_gap), _fmt_money(pm_reward_spend))
             )
         else:
-            line = "- Pulse 特别奖赏 2.6%%：Apple Pay 已 ¥%s，已满 ¥%s 门槛 ✅，已赚 %s RC" % (
-                _fmt_money(pm_spent), _fmt_target(pm_target), _fmt_rc(pm.get("earned_rc") or 0))
+            line = "- Pulse 特别奖赏 2.6%%：本月合资格签账 ¥%s 已过 ¥%s 门槛 ✅（其中 Apple Pay ¥%s），已赚 %s RC" % (
+                _fmt_money(pm_eligible), _fmt_target(pm_target), _fmt_money(pm_apple),
+                _fmt_rc(pm.get("earned_rc") or 0))
             to_cap = pm.get("remaining_to_cap")
             if to_cap is not None and to_cap > 0.005:
                 pm_total = pm.get("cap_total_spend")
                 if pm_total is None:
-                    pm_total = round(pm_spent + to_cap, 2)
-                line += "；月上限 %s RC 倒算共需刷 Apple Pay ¥%s（已刷 ¥%s + 还可刷 ¥%s）" % (
-                    _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_spent), _fmt_money(to_cap))
+                    pm_total = round(pm_eligible + to_cap, 2)
+                line += "；月上限 %s RC 倒算共需合资格签账 ¥%s（已刷 ¥%s + 达标后还可刷 Apple Pay ¥%s）" % (
+                    _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_eligible), _fmt_money(to_cap))
             elif to_cap is not None:
                 line += "（已到 %s RC 月上限）" % _fmt_rc(pm_cap)
             lines.append(line)
@@ -747,14 +825,14 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
             if din_to_cap is None:
                 din_to_cap = din_gap + din_reward_spend
             lines.append(
-                "- 最红内地餐饮 3%%：内地签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（餐饮已 ¥%s）；月上限 %s RC 倒算需达标后餐饮共 ¥%s，合计还需刷 ¥%s（过门槛 ¥%s + 餐饮 ¥%s）"
+                "- 最红内地餐饮 3%%：内地合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中餐饮 ¥%s）；月上限 %s RC 倒算需达标后餐饮共 ¥%s，合计还需刷 ¥%s（过门槛 ¥%s + 达标后餐饮 ¥%s）"
                 % (_fmt_money(din_inland), _fmt_target(din_target), _fmt_money(din_gap),
                    _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din_cap),
                    _fmt_money(din_reward_spend), _fmt_money(din_to_cap),
                    _fmt_money(din_gap), _fmt_money(din_reward_spend))
             )
         else:
-            line = "- 最红内地餐饮 3%%：内地签账 ¥%s 已过 ¥%s 门槛 ✅，餐饮 ¥%s 已赚 %s RC" % (
+            line = "- 最红内地餐饮 3%%：内地合资格签账 ¥%s 已过 ¥%s 门槛 ✅，餐饮 ¥%s 已赚 %s RC" % (
                 _fmt_money(din_inland), _fmt_target(din_target),
                 _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din.get("earned_rc") or 0))
             to_cap = din.get("remaining_dining_to_cap")
@@ -767,12 +845,25 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
 
     an = prog.get("annual_5x") or {}
     if an:
+        an_cap_rc = an.get("cap_rc") or round(ANNUAL_5X_CAP_HKD * ANNUAL_5X_RATE, 2)
         lines.append(
-            "- 最红自主 5X：全年邮件可见 ¥%s（约 HK$%s），距 HK$%s 还差约 HK$%s（仅无卡部分，不含线下）"
+            "- 最红自主 5X（赏世界 2%%）：本年合资格签账约 ¥%s（按 1.08 约 HK$%s），已赚 %s RC / 上限 %s RC，距 HK$%s 还差约 HK$%s（仅无卡部分，不含线下）"
             % (_fmt_money(an.get("spent_cny") or 0), "{:,.0f}".format(float(an.get("spent_hkd") or 0)),
+               _fmt_rc(an.get("earned_rc") or 0), "{:,.0f}".format(float(an_cap_rc)),
                "{:,.0f}".format(float(an.get("cap_hkd") or ANNUAL_5X_CAP_HKD)),
                "{:,.0f}".format(float(an.get("remaining_hkd") or 0)))
         )
+
+    pm_rc = (pm.get("earned_rc") or 0) if pm else 0
+    din_rc = (din.get("earned_rc") or 0) if din else 0
+    total_rc = prog.get("month_total_rc")
+    if total_rc is None:
+        total_rc = float(base_rc) + float(pm_rc) + float(din_rc)
+    lines.append(
+        "- 本月预计返现约 %s RC（基础 %s + 特别奖赏 %s + 餐饮 %s；年度 5X 另计）"
+        % (_fmt_rc(total_rc), _fmt_rc(base_rc), _fmt_rc(pm_rc), _fmt_rc(din_rc))
+    )
+    lines.append("- 注意：三项优惠都须先在 Reward+ 登记（5X 须选「赏世界」），登记前签账不计；电子钱包按条款不计入")
 
     updated = doc.get("updated_at") or ""
     if updated:
