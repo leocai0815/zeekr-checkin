@@ -695,7 +695,7 @@ class HsbcTest(unittest.TestCase):
             # 按每月上限倒算刷卡上限与剩余
             self.assertIn("月上限 100 RC 倒算共需合资格签账 ¥7,846.15", text)
             self.assertIn("达标后还可刷 Apple Pay ¥3,046.15", text)
-            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67，还可刷餐饮 ¥1,866.67", text)
+            self.assertIn("月上限 80 RC 倒算需当月餐饮共 ¥2,666.67（达标后全计），还可刷餐饮 ¥1,866.67", text)
             self.assertIn("最红自主 5X（赏世界 2%）", text)
             self.assertIn("已赚 125.28 RC / 上限 2,000 RC", text)
             self.assertIn("本月预计返现约 67.2 RC（基础 22.4 + 特别奖赏 20.8 + 餐饮 24；年度 5X 另计）", text)
@@ -719,7 +719,7 @@ class HsbcTest(unittest.TestCase):
             self.assertIn("还差 ¥2,000.00", text)  # 合资格签账已 1000，门槛 3000
             self.assertIn("还差 ¥200.00", text)    # 合资格签账已 1000（支付宝 150 不计），门槛 1200
             self.assertIn("月上限 100 RC 倒算共需合资格签账 ¥6,846.15，还需 ¥5,846.15", text)
-            self.assertIn("月上限 80 RC 倒算需达标后餐饮共 ¥2,666.67，合计还需刷 ¥2,866.67", text)
+            self.assertIn("月上限 80 RC 倒算需当月餐饮共 ¥2,666.67（达标后全计），合计还需刷 ¥2,866.67", text)
             self.assertIn("本月预计返现约 4.6 RC（基础 4.6 + 特别奖赏 0 + 餐饮 0；年度 5X 另计）", text)
             self.assertNotIn("⚠️", text)
 

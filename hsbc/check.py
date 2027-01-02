@@ -825,19 +825,19 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
             if din_to_cap is None:
                 din_to_cap = din_gap + din_reward_spend
             lines.append(
-                "- 最红内地餐饮 3%%：内地合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中餐饮 ¥%s）；月上限 %s RC 倒算需达标后餐饮共 ¥%s，合计还需刷 ¥%s（过门槛 ¥%s + 达标后餐饮 ¥%s）"
+                "- 最红内地餐饮 3%%：内地合资格签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（其中餐饮 ¥%s）；月上限 %s RC 倒算需当月餐饮共 ¥%s（达标后全计），合计还需刷 ¥%s（过门槛 ¥%s + 餐饮 ¥%s）"
                 % (_fmt_money(din_inland), _fmt_target(din_target), _fmt_money(din_gap),
                    _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din_cap),
                    _fmt_money(din_reward_spend), _fmt_money(din_to_cap),
                    _fmt_money(din_gap), _fmt_money(din_reward_spend))
             )
         else:
-            line = "- 最红内地餐饮 3%%：内地合资格签账 ¥%s 已过 ¥%s 门槛 ✅，餐饮 ¥%s 已赚 %s RC" % (
+            line = "- 最红内地餐饮 3%%：内地合资格签账 ¥%s 已过 ¥%s 门槛 ✅，当月餐饮 ¥%s（含门槛内部分）已赚 %s RC" % (
                 _fmt_money(din_inland), _fmt_target(din_target),
                 _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din.get("earned_rc") or 0))
             to_cap = din.get("remaining_dining_to_cap")
             if to_cap is not None and to_cap > 0.005:
-                line += "；月上限 %s RC 倒算需达标后餐饮共 ¥%s，还可刷餐饮 ¥%s" % (
+                line += "；月上限 %s RC 倒算需当月餐饮共 ¥%s（达标后全计），还可刷餐饮 ¥%s" % (
                     _fmt_rc(din_cap), _fmt_money(din_reward_spend), _fmt_money(to_cap))
             elif to_cap is not None:
                 line += "（已到 %s RC 月上限）" % _fmt_rc(din_cap)
