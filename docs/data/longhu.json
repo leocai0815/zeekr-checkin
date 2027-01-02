@@ -1,5 +1,5 @@
 {
- "updated_at": "2027-01-03 02:56",
+ "updated_at": "2027-01-03 03:05",
  "day": "2027-01-03",
  "accounts": [
   {
@@ -36,7 +36,7 @@
      "reward": 13,
      "growth_value": 4521,
      "balance": 42.0,
-     "updated_at": "2027-01-03 02:56"
+     "updated_at": "2027-01-03 03:05"
     }
    ],
    "name": "龙湖会员 180****2669",
@@ -49,20 +49,20 @@
    "token_days_left": 30,
    "token_note": "",
    "error": "",
-   "updated_at": "2027-01-03 02:56",
+   "updated_at": "2027-01-03 03:05",
    "today": {
     "day": "2027-01-03",
     "mini": {
-     "status": "ok",
-     "message": "签到成功，获得 5 成长值",
-     "reward": 5
+     "status": "already",
+     "message": "今日已签到",
+     "reward": 0
     },
     "app": {
-     "status": "ok",
-     "message": "签到成功，获得 8 成长值",
-     "reward": 8
+     "status": "already",
+     "message": "今日已签到",
+     "reward": 0
     },
-    "reward": 13
+    "reward": 0
    }
   }
  ]
