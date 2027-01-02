@@ -501,16 +501,21 @@ class HsbcTest(unittest.TestCase):
         from hsbc import check as hc
         from datetime import datetime
 
-        self.assertEqual(hc.classify_merchant("MEITUAN"), "dining")
-        self.assertEqual(hc.classify_merchant("PINDUODUO PLATFORM"), "applepay")
-        self.assertEqual(hc.classify_merchant("Alipay"), "other")
-        self.assertEqual(hc.classify_merchant("Tenpay Technology Co"), "other")
+        self.assertEqual(hc.classify_tags("MEITUAN"), ["dining", "applepay"])
+        self.assertEqual(hc.classify_tags("美团"), ["dining", "applepay"])
+        self.assertEqual(hc.classify_tags("PINDUODUO PLATFORM"), ["applepay"])
+        self.assertEqual(hc.classify_tags("Alipay"), ["other"])
+        self.assertEqual(hc.classify_tags("Tenpay Technology Co"), ["other"])
+        # 只有旧 category 字段的交易也能读
+        self.assertEqual(hc.tx_tags({"category": "dining"}), ["dining"])
         # 12 月 31 日的交易，邮件 1 月 1 日才到 → 仍算上一年
         self.assertEqual(hc.resolve_tx_date(12, 31, datetime(2027, 1, 1, 0, 5)), "2026-12-31")
         self.assertEqual(hc.resolve_tx_date(1, 1, datetime(2027, 1, 1, 0, 5)), "2027-01-01")
         self.assertEqual(hc.resolve_tx_date(31, 12, datetime(2026, 12, 31, 23, 59)), "")
 
     def _txs(self):
+        from hsbc import check as hc
+
         rows = [
             ("2027-01-01", "MEITUAN", "dining", 500.00),
             ("2027-01-02", "Alipay", "other", 800.00),
@@ -522,7 +527,9 @@ class HsbcTest(unittest.TestCase):
         out = []
         for i, (day, merchant, cat, amt) in enumerate(rows):
             out.append({
-                "date": day, "merchant": merchant, "category": cat, "currency": "CNY",
+                "date": day, "merchant": merchant,
+                "category": hc.classify_tags(merchant)[0], "tags": hc.classify_tags(merchant),
+                "currency": "CNY",
                 "amount": amt, "card_last4": "1235", "mail_ts": 1000 + i,
                 "mail_date": day + " 12:00", "uid": i + 1,
             })
@@ -536,10 +543,10 @@ class HsbcTest(unittest.TestCase):
         prog = hc.compute_progress(txs, "2027-01", months)
         pm = prog["pulse_mobile"]
         self.assertTrue(pm["qualified"])
-        self.assertEqual(pm["spent"], 4000.0)  # Apple Pay 本月合计（含达标后的 500）
-        self.assertEqual(pm["earned_rc"], 13.0)  # 只有达标后的 500 × 2.6% 计入
+        self.assertEqual(pm["spent"], 4800.0)  # Apple Pay 本月合计（两笔美团 + 三笔拼多多）
+        self.assertEqual(pm["earned_rc"], 20.8)  # 达标后美团 300 + 拼多多 500，各 2.6%
         self.assertEqual(pm["remaining"], 0.0)
-        self.assertEqual(pm["remaining_to_cap"], round((100 - 13) / 0.026, 2))
+        self.assertEqual(pm["remaining_to_cap"], round((100 - 20.8) / 0.026, 2))
 
         din = prog["inland_dining"]
         self.assertTrue(din["qualified"])
@@ -555,12 +562,14 @@ class HsbcTest(unittest.TestCase):
 
         # 都没达标时：剩余额度 = 门槛 - 已刷
         only = hc.compute_progress(
-            [{"date": "2027-01-01", "merchant": "MEITUAN", "category": "dining", "currency": "CNY",
+            [{"date": "2027-01-01", "merchant": "MEITUAN", "category": "dining",
+              "tags": ["dining", "applepay"], "currency": "CNY",
               "amount": 300.0, "card_last4": "1235", "mail_ts": 1, "uid": 1}],
             "2027-01", {},
         )
         self.assertFalse(only["pulse_mobile"]["qualified"])
-        self.assertEqual(only["pulse_mobile"]["remaining"], 3000.0)
+        self.assertEqual(only["pulse_mobile"]["spent"], 300.0)      # 美团也算 Apple Pay
+        self.assertEqual(only["pulse_mobile"]["remaining"], 2700.0)
         self.assertIsNone(only["pulse_mobile"]["remaining_to_cap"])
         self.assertFalse(only["inland_dining"]["qualified"])
         self.assertEqual(only["inland_dining"]["remaining"], 900.0)
@@ -587,7 +596,7 @@ class HsbcTest(unittest.TestCase):
         self.assertEqual(doc["count"], 6)
         self.assertEqual(doc["total"], 5600.0)
         self.assertEqual(doc["categories"]["dining"], {"amount": 800.0, "count": 2})
-        self.assertEqual(doc["categories"]["applepay"], {"amount": 4000.0, "count": 3})
+        self.assertEqual(doc["categories"]["applepay"], {"amount": 4800.0, "count": 5})  # 含两笔美团
         self.assertEqual(doc["categories"]["other"], {"amount": 800.0, "count": 1})
         self.assertEqual(doc["card_last4"], "1235")
         self.assertEqual(doc["months"]["2026-12"], {"count": 2, "total": 1000.0})
@@ -605,18 +614,20 @@ class HsbcTest(unittest.TestCase):
             self.assertIn("汇丰 Pulse", text)
             self.assertIn("已记 6 笔共 ¥5,600.00", text)
             self.assertIn("餐饮 ¥800.00", text)
-            self.assertIn("Apple Pay ¥4,000.00", text)
+            self.assertIn("Apple Pay ¥4,800.00", text)
+            self.assertIn("美团两边都算", text)
             self.assertIn("已满 ¥3,000 门槛", text)
             self.assertIn("已过 ¥1,200 门槛", text)
-            self.assertIn("已赚 13 RC", text)
+            self.assertIn("已赚 20.8 RC", text)
             self.assertIn("已赚 9 RC", text)
             self.assertNotIn("⚠️", text)
 
             # 还没达标时的摘要：给出「还差多少」
             early_txs = [
                 {"date": "2027-01-03", "merchant": "PINDUODUO PLATFORM", "category": "applepay",
+                 "tags": ["applepay"],
                  "currency": "CNY", "amount": 1000.0, "card_last4": "1235", "mail_ts": 1, "uid": 1},
-                {"date": "2027-01-03", "merchant": "Alipay", "category": "other",
+                {"date": "2027-01-03", "merchant": "Alipay", "category": "other", "tags": ["other"],
                  "currency": "CNY", "amount": 150.0, "card_last4": "1235", "mail_ts": 2, "uid": 2},
             ]
             early = hc.build_doc(

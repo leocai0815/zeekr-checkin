@@ -13,10 +13,11 @@
   NETEASE_AUTH_CODE   网易邮箱 IMAP 授权码（不是登录密码）
 
 口径（来自 2027 年 Reward+ Pulse 活动摘要，金额单位人民币元）：
-  - 邮件里的交易全部是「无卡交易（card-not-present）」；按用户口径再细分：
-      商户含 MEITUAN / 美团          → dining   餐饮（计入「最红签账奖赏-中国内地」的餐饮）
-      商户含 PINDUODUO / 拼多多      → applepay Apple Pay（计入「Pulse 特别奖赏」的合资格移动支付）
-      其余（Alipay/Tenpay/其他商户） → other    其他无卡（不计入上述两项加码）
+  - 邮件里的交易全部是「无卡交易（card-not-present）」；按用户口径再打标签（可多标签）：
+      商户含 MEITUAN / 美团          → dining + applepay（既算餐饮，也算 Apple Pay 合资格移动支付）
+      商户含 PINDUODUO / 拼多多      → applepay（Apple Pay 合资格移动支付）
+      其余（Alipay/Tenpay/其他商户） → other（其他无卡，不计入上述两项加码）
+    注意：餐饮与 Apple Pay 两类的金额因此会重叠（美团两边都算），分类合计可大于总流水。
   - Pulse 特别奖赏 2.6%：每月合资格移动支付先满 ¥3,000，达标那笔不计，之后交易才计 2.6%，每月上限 100 RC。
   - 最红签账奖赏-中国内地 3%：当月内地签账满 ¥1,200 后，合资格餐饮交易计 3%，每月上限 80 RC。
   - 最红自主奖赏 5X（赏世界 2.4%）：全年首 HK$100,000 合资格签账；本工具只看到邮件里的无卡部分，按约 1.08 折算港币估算。
@@ -65,13 +66,14 @@ CNY_TO_HKD = 1.08                # 粗估汇率（人民币 → 港币），实�
 CATEGORIES = ("dining", "applepay", "other")
 CATEGORY_LABELS = {
     "dining": "餐饮（美团）",
-    "applepay": "Apple Pay（拼多多）",
+    "applepay": "Apple Pay（拼多多 / 美团）",
     "other": "其他无卡",
 }
-CATEGORY_HINTS = {
-    "dining": ("meituan", "美团"),
-    "applepay": ("pinduoduo", "拼多多"),
-}
+# 商户关键词 → 标签（一笔交易可命中多个标签）
+MERCHANT_TAGS = (
+    ("dining", ("meituan", "美团")),
+    ("applepay", ("pinduoduo", "拼多多", "meituan", "美团")),
+)
 
 MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MONTH_NUM = {m.lower(): i + 1 for i, m in enumerate(MONTH_ABBR)}
@@ -237,13 +239,20 @@ def parse_tx_text(text):
     }
 
 
-def classify_merchant(merchant):
-    """按用户口径分类：美团=餐饮，拼多多=Apple Pay，其余=其他无卡。"""
+def classify_tags(merchant):
+    """按用户口径打标签（可多标签）：美团=餐饮+Apple Pay，拼多多=Apple Pay，其余=其他无卡。"""
     low = (merchant or "").lower()
-    for cat in ("dining", "applepay"):
-        if any(h in low for h in CATEGORY_HINTS[cat]):
-            return cat
-    return "other"
+    tags = [tag for tag, hints in MERCHANT_TAGS if any(h in low for h in hints)]
+    return tags or ["other"]
+
+
+def tx_tags(tx):
+    """取一笔交易的标签列表；兼容只有 category 字段的旧数据。"""
+    tags = tx.get("tags")
+    if isinstance(tags, (list, tuple)) and tags:
+        return [str(x) for x in tags]
+    cat = tx.get("category")
+    return [cat] if cat else ["other"]
 
 
 def resolve_tx_date(month, day, mail_dt):
@@ -432,7 +441,8 @@ def scan_transactions(M, today, log=print):
         txs.append({
             "date": tx_day,
             "merchant": parsed["merchant"],
-            "category": classify_merchant(parsed["merchant"]),
+            "category": classify_tags(parsed["merchant"])[0],
+            "tags": classify_tags(parsed["merchant"]),
             "currency": parsed["currency"],
             "amount": parsed["amount"],
             "card_last4": parsed["card_last4"],
@@ -473,10 +483,13 @@ def summarize_month(txs, month):
     for t in txs:
         if t.get("date", "")[:7] != month or t.get("currency") != "CNY":
             continue
-        cat = t.get("category") if t.get("category") in cats else "other"
+        for tag in tx_tags(t):
+            if tag not in cats:
+                continue
+            amt = float(t.get("amount") or 0)
+            cats[tag]["amount"] = round(cats[tag]["amount"] + amt, 2)
+            cats[tag]["count"] += 1
         amt = float(t.get("amount") or 0)
-        cats[cat]["amount"] = round(cats[cat]["amount"] + amt, 2)
-        cats[cat]["count"] += 1
         count += 1
         total += amt
     return {"count": count, "total": round(total, 2), "categories": cats}
@@ -493,13 +506,13 @@ def compute_progress(txs, month, months):
     month_txs = [t for t in txs if t.get("date", "")[:7] == month and t.get("currency") == "CNY"]
     month_txs = sorted(month_txs, key=lambda t: (t["date"], t.get("mail_ts") or 0, t.get("uid") or 0))
 
-    # --- Pulse 特别奖赏（Apple Pay / 拼多多） ---
+    # --- Pulse 特别奖赏（Apple Pay：拼多多 + 美团） ---
     mobile_spent = 0.0     # 本月 Apple Pay 合计（含达标后的交易）
     threshold_cum = 0.0    # 达标前累计（判断门槛是否达到）
     mobile_qualified = False
     mobile_rc = 0.0
     for t in month_txs:
-        if t.get("category") != "applepay":
+        if "applepay" not in tx_tags(t):
             continue
         amt = float(t.get("amount") or 0)
         mobile_spent += amt
@@ -525,7 +538,7 @@ def compute_progress(txs, month, months):
     dining_rc = 0.0
     for t in month_txs:
         amt = float(t.get("amount") or 0)
-        is_dining = t.get("category") == "dining"
+        is_dining = "dining" in tx_tags(t)
         if is_dining:
             dining_spent += amt
         if is_dining and dining_qualified:
@@ -665,7 +678,7 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
     c_apple = (cats.get("applepay") or {}).get("amount") or 0
     c_other = (cats.get("other") or {}).get("amount") or 0
     lines.append(
-        "- %s 已记 %d 笔共 ¥%s（餐饮 ¥%s · Apple Pay ¥%s · 其他无卡 ¥%s）"
+        "- %s 已记 %d 笔共 ¥%s（餐饮 ¥%s · Apple Pay ¥%s · 其他无卡 ¥%s；美团两边都算）"
         % (month or "-", int(doc.get("count") or 0), _fmt_money(doc.get("total") or 0),
            _fmt_money(c_dining), _fmt_money(c_apple), _fmt_money(c_other))
     )
@@ -794,7 +807,8 @@ def main(argv=None):
     if args.list:
         for t in txs:
             if t["date"][:7] == month:
-                print("  %s  %-22s %-8s %s%.2f" % (t["date"], t["merchant"][:22], t["category"], t["currency"], t["amount"]))
+                print("  %s  %-22s %-20s %s%.2f" % (
+                    t["date"], t["merchant"][:22], "/".join(tx_tags(t)), t["currency"], t["amount"]))
 
     if args.dry_run:
         print(json.dumps(doc, ensure_ascii=False, indent=2))
