@@ -1,6 +1,6 @@
 {
-  "updated_at": "2027-01-02 22:26:32",
-  "checked_at": "2027-01-02 22:26:32",
+  "updated_at": "2027-01-02 22:37:26",
+  "checked_at": "2027-01-02 22:37:26",
   "source": "mail",
   "card_last4": "1235",
   "month": "2027-01",
@@ -69,8 +69,8 @@
       "earned_rc": 0.0,
       "cap_rc": 80.0,
       "remaining_dining_to_cap": null,
-      "spend_to_cap": 3866.67,
-      "cap_total_spend": 3866.67,
+      "spend_to_cap": 2666.67,
+      "cap_total_spend": 2666.67,
       "cap_reward_spend": 2666.67
     },
     "annual_5x": {
