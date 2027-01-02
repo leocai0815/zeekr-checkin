@@ -1,6 +1,6 @@
 {
-  "updated_at": "2027-01-02 21:39:59",
-  "checked_at": "2027-01-02 21:39:59",
+  "updated_at": "2027-01-02 21:45:06",
+  "checked_at": "2027-01-02 21:45:06",
   "source": "mail",
   "card_last4": "1235",
   "month": "2027-01",
@@ -44,7 +44,10 @@
       "remaining": 3000.0,
       "earned_rc": 0.0,
       "cap_rc": 100.0,
-      "remaining_to_cap": null
+      "remaining_to_cap": null,
+      "spend_to_cap": 6846.15,
+      "cap_total_spend": 6846.15,
+      "cap_reward_spend": 3846.15
     },
     "inland_dining": {
       "inland_spent": 0.0,
@@ -53,7 +56,10 @@
       "remaining": 1200.0,
       "earned_rc": 0.0,
       "cap_rc": 80.0,
-      "remaining_dining_to_cap": null
+      "remaining_dining_to_cap": null,
+      "spend_to_cap": 3866.67,
+      "cap_total_spend": 3866.67,
+      "cap_reward_spend": 2666.67
     },
     "annual_5x": {
       "spent_cny": 0.0,

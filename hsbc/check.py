@@ -527,9 +527,12 @@ def compute_progress(txs, month, months):
     if mobile_qualified:
         mobile_remaining = 0.0
         mobile_to_cap = max(0.0, (PULSE_MOBILE_CAP_RC - mobile_rc) / PULSE_MOBILE_RATE)
+        mobile_spend_to_cap = mobile_to_cap
     else:
         mobile_remaining = max(0.0, PULSE_MOBILE_TARGET - mobile_spent)
         mobile_to_cap = None
+        # 还没过门槛：先补门槛差额，再刷满 2.6% 对应的月上限金额
+        mobile_spend_to_cap = mobile_remaining + PULSE_MOBILE_CAP_RC / PULSE_MOBILE_RATE
 
     # --- 最红签账奖赏-中国内地（餐饮 3%） ---
     inland_spent = 0.0
@@ -551,9 +554,12 @@ def compute_progress(txs, month, months):
     if dining_qualified:
         dining_remaining = 0.0
         dining_to_cap = max(0.0, (INLAND_DINING_CAP_RC - dining_rc) / INLAND_DINING_RATE)
+        dining_spend_to_cap = dining_to_cap
     else:
         dining_remaining = max(0.0, INLAND_DINING_TARGET - inland_spent)
         dining_to_cap = None
+        # 还没过门槛：先补门槛差额（任意内地签账），达标后再刷满 3% 对应的月上限餐饮
+        dining_spend_to_cap = dining_remaining + INLAND_DINING_CAP_RC / INLAND_DINING_RATE
 
     # --- 最红自主奖赏 5X（年度首 HK$100,000） ---
     annual_cny = 0.0
@@ -584,6 +590,9 @@ def compute_progress(txs, month, months):
             "earned_rc": round(mobile_rc, 2),
             "cap_rc": PULSE_MOBILE_CAP_RC,
             "remaining_to_cap": round(mobile_to_cap, 2) if mobile_to_cap is not None else None,
+            "spend_to_cap": round(mobile_spend_to_cap, 2),
+            "cap_total_spend": round(mobile_spent + mobile_spend_to_cap, 2),
+            "cap_reward_spend": round(PULSE_MOBILE_CAP_RC / PULSE_MOBILE_RATE, 2),
         },
         "inland_dining": {
             "inland_spent": round(inland_spent, 2),
@@ -593,6 +602,9 @@ def compute_progress(txs, month, months):
             "earned_rc": round(dining_rc, 2),
             "cap_rc": INLAND_DINING_CAP_RC,
             "remaining_dining_to_cap": round(dining_to_cap, 2) if dining_to_cap is not None else None,
+            "spend_to_cap": round(dining_spend_to_cap, 2),
+            "cap_total_spend": round(inland_spent + dining_spend_to_cap, 2),
+            "cap_reward_spend": round(INLAND_DINING_CAP_RC / INLAND_DINING_RATE, 2),
         },
         "annual_5x": {
             "spent_cny": round(annual_cny, 2),
@@ -685,40 +697,70 @@ def digest_lines(data_dir, day=None, stale_after=STALE_AFTER):
 
     pm = prog.get("pulse_mobile") or {}
     pm_target = rs.get("pulse_mobile_target") or PULSE_MOBILE_TARGET
+    pm_rate = rs.get("pulse_mobile_rate") or PULSE_MOBILE_RATE
     pm_cap = pm.get("cap_rc") or PULSE_MOBILE_CAP_RC
     if pm:
+        pm_spent = pm.get("spent") or 0
+        pm_gap = pm.get("remaining") or 0
+        pm_reward_spend = pm.get("cap_reward_spend")
+        if pm_reward_spend is None:
+            pm_reward_spend = round(pm_cap / pm_rate, 2)
         if not pm.get("qualified"):
+            pm_to_cap = pm.get("spend_to_cap")
+            if pm_to_cap is None:
+                pm_to_cap = pm_gap + pm_reward_spend
+            pm_total = pm.get("cap_total_spend")
+            if pm_total is None:
+                pm_total = pm_spent + pm_to_cap
             lines.append(
-                "- Pulse 特别奖赏 2.6%%：Apple Pay 已 ¥%s / 门槛 ¥%s，还差 ¥%s"
-                % (_fmt_money(pm.get("spent") or 0), _fmt_target(pm_target), _fmt_money(pm.get("remaining") or 0))
+                "- Pulse 特别奖赏 2.6%%：Apple Pay 已 ¥%s / 门槛 ¥%s，还差 ¥%s；月上限 %s RC 倒算共需刷 Apple Pay ¥%s，还需 ¥%s（过门槛 ¥%s + 计奖 ¥%s）"
+                % (_fmt_money(pm_spent), _fmt_target(pm_target), _fmt_money(pm_gap),
+                   _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_to_cap),
+                   _fmt_money(pm_gap), _fmt_money(pm_reward_spend))
             )
         else:
             line = "- Pulse 特别奖赏 2.6%%：Apple Pay 已 ¥%s，已满 ¥%s 门槛 ✅，已赚 %s RC" % (
-                _fmt_money(pm.get("spent") or 0), _fmt_target(pm_target), _fmt_rc(pm.get("earned_rc") or 0))
+                _fmt_money(pm_spent), _fmt_target(pm_target), _fmt_rc(pm.get("earned_rc") or 0))
             to_cap = pm.get("remaining_to_cap")
             if to_cap is not None and to_cap > 0.005:
-                line += "；距 %s RC 上限还可刷 Apple Pay ¥%s" % (_fmt_rc(pm_cap), _fmt_money(to_cap))
+                pm_total = pm.get("cap_total_spend")
+                if pm_total is None:
+                    pm_total = round(pm_spent + to_cap, 2)
+                line += "；月上限 %s RC 倒算共需刷 Apple Pay ¥%s（已刷 ¥%s + 还可刷 ¥%s）" % (
+                    _fmt_rc(pm_cap), _fmt_money(pm_total), _fmt_money(pm_spent), _fmt_money(to_cap))
             elif to_cap is not None:
                 line += "（已到 %s RC 月上限）" % _fmt_rc(pm_cap)
             lines.append(line)
 
     din = prog.get("inland_dining") or {}
     din_target = rs.get("inland_dining_target") or INLAND_DINING_TARGET
+    din_rate = rs.get("inland_dining_rate") or INLAND_DINING_RATE
     din_cap = din.get("cap_rc") or INLAND_DINING_CAP_RC
     if din:
+        din_inland = din.get("inland_spent") or 0
+        din_gap = din.get("remaining") or 0
+        din_reward_spend = din.get("cap_reward_spend")
+        if din_reward_spend is None:
+            din_reward_spend = round(din_cap / din_rate, 2)
         if not din.get("qualified"):
+            din_to_cap = din.get("spend_to_cap")
+            if din_to_cap is None:
+                din_to_cap = din_gap + din_reward_spend
             lines.append(
-                "- 最红内地餐饮 3%%：内地签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（餐饮已 ¥%s）"
-                % (_fmt_money(din.get("inland_spent") or 0), _fmt_target(din_target),
-                   _fmt_money(din.get("remaining") or 0), _fmt_money(din.get("dining_spent") or 0))
+                "- 最红内地餐饮 3%%：内地签账已 ¥%s / 门槛 ¥%s，还差 ¥%s（餐饮已 ¥%s）；月上限 %s RC 倒算需达标后餐饮共 ¥%s，合计还需刷 ¥%s（过门槛 ¥%s + 餐饮 ¥%s）"
+                % (_fmt_money(din_inland), _fmt_target(din_target), _fmt_money(din_gap),
+                   _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din_cap),
+                   _fmt_money(din_reward_spend), _fmt_money(din_to_cap),
+                   _fmt_money(din_gap), _fmt_money(din_reward_spend))
             )
         else:
             line = "- 最红内地餐饮 3%%：内地签账 ¥%s 已过 ¥%s 门槛 ✅，餐饮 ¥%s 已赚 %s RC" % (
-                _fmt_money(din.get("inland_spent") or 0), _fmt_target(din_target),
+                _fmt_money(din_inland), _fmt_target(din_target),
                 _fmt_money(din.get("dining_spent") or 0), _fmt_rc(din.get("earned_rc") or 0))
             to_cap = din.get("remaining_dining_to_cap")
             if to_cap is not None and to_cap > 0.005:
-                line += "；距 %s RC 上限还可刷餐饮 ¥%s" % (_fmt_rc(din_cap), _fmt_money(to_cap))
+                line += "；月上限 %s RC 倒算需达标后餐饮共 ¥%s，还可刷餐饮 ¥%s" % (
+                    _fmt_rc(din_cap), _fmt_money(din_reward_spend), _fmt_money(to_cap))
             elif to_cap is not None:
                 line += "（已到 %s RC 月上限）" % _fmt_rc(din_cap)
             lines.append(line)
